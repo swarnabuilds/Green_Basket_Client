@@ -10,7 +10,6 @@ import {
   CircleCheckBig,
   ClipboardList,
   Clock,
-  ImagePlus,
   Inbox,
   LayoutDashboard,
   MapPin,
@@ -24,9 +23,7 @@ import {
   RefreshCw,
   Search,
   ShoppingBag,
-  Sparkles,
   Store,
-  Tag,
   Trash2,
   TriangleAlert,
   UserRound,
@@ -1104,121 +1101,75 @@ export function ManagerDashboard({
 
               {/* ------------------------------ Add Products ------------------------------ */}
               {tab === "add" && (
-                <div className="grid gap-5 lg:grid-cols-[1.55fr_1fr] lg:items-start">
-                  <div className="rounded-3xl border border-border/70 bg-card p-5 shadow-sm sm:p-7">
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
-                      <PackagePlus className="size-3.5" />
-                      New listing
-                    </span>
-                    <h2 className="mt-1.5 text-xl font-extrabold tracking-tight text-brand-deep sm:text-2xl">
-                      Add a product to {storeName}
-                    </h2>
-                    <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-                      Fill in the details below. The product appears in the shop
-                      and on your store page right after saving.
-                    </p>
-                    <div className="mt-6">
-                      <ProductForm
-                        key={addFormKey}
-                        mode="create"
-                        storeName={storeName}
-                        onSubmit={handleCreateProduct}
-                      />
-                    </div>
-                  </div>
+                <div className="space-y-6">
+                  <section className="relative overflow-hidden rounded-[2.25rem] bg-gradient-to-br from-teal-800 via-emerald-700 to-lime-600 p-6 text-white shadow-2xl shadow-emerald-950/20 sm:p-8">
+                    <div
+                      aria-hidden
+                      className="pointer-events-none absolute -right-16 -top-20 size-80 rounded-full bg-white/15 blur-3xl"
+                    />
+                    <div
+                      aria-hidden
+                      className="pointer-events-none absolute -bottom-24 left-1/4 size-80 rounded-full bg-lime-300/20 blur-3xl"
+                    />
+                    <div
+                      aria-hidden
+                      className="bg-dot-pattern pointer-events-none absolute inset-0 opacity-30"
+                    />
 
-                  <aside className="space-y-5 lg:sticky lg:top-24">
-                    <div className="rounded-3xl border border-primary/20 bg-gradient-to-br from-primary/10 via-card to-accent/40 p-5 shadow-sm sm:p-6">
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-card px-3 py-1 text-[11px] font-bold text-primary shadow-sm">
-                        <Sparkles className="size-3.5" />
-                        Store snapshot
-                      </span>
-                      <h3 className="mt-3 text-lg font-extrabold text-brand-deep">
-                        {storeName}
-                      </h3>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {storeData
-                          ? `${storeData.products.length} ${
-                              storeData.products.length === 1
-                                ? "product"
-                                : "products"
-                            } currently listed`
-                          : "Loading your store details…"}
-                      </p>
-                      <dl className="mt-4 grid grid-cols-2 gap-3">
-                        <div className="rounded-2xl border border-border/60 bg-card/80 p-3">
-                          <dt className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
-                            Total products
+                    <div className="relative flex flex-col gap-7 lg:flex-row lg:items-end lg:justify-between">
+                      <div className="max-w-xl">
+                        <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.14em] backdrop-blur">
+                          <PackagePlus className="size-3.5" />
+                          New listing
+                        </span>
+                        <h2 className="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl">
+                          Add a product to {storeName}
+                        </h2>
+                        <p className="mt-3 text-sm leading-relaxed text-white/75">
+                          Photo, category, price and stock in one simple form.
+                          Your product goes live in the shop the moment you hit
+                          Add Product.
+                        </p>
+                      </div>
+
+                      <dl className="grid grid-cols-3 gap-2.5 lg:shrink-0">
+                        <div className="rounded-2xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur">
+                          <dt className="text-[10px] font-bold uppercase tracking-[0.14em] text-white/60">
+                            Listed
                           </dt>
-                          <dd className="mt-1 text-xl font-extrabold text-brand-deep">
-                            {storeData ? formatNumber(storeData.products.length) : "—"}
+                          <dd className="mt-1 text-2xl font-extrabold tracking-tight">
+                            {storeData
+                              ? formatNumber(storeData.products.length)
+                              : "—"}
                           </dd>
                         </div>
-                        <div className="rounded-2xl border border-border/60 bg-card/80 p-3">
-                          <dt className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
+                        <div className="rounded-2xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur">
+                          <dt className="text-[10px] font-bold uppercase tracking-[0.14em] text-white/60">
                             Low stock
                           </dt>
-                          <dd className="mt-1 text-xl font-extrabold text-amber-600">
+                          <dd className="mt-1 text-2xl font-extrabold tracking-tight text-amber-200">
                             {storeData ? formatNumber(lowStockCount) : "—"}
+                          </dd>
+                        </div>
+                        <div className="rounded-2xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur">
+                          <dt className="text-[10px] font-bold uppercase tracking-[0.14em] text-white/60">
+                            Out of stock
+                          </dt>
+                          <dd className="mt-1 text-2xl font-extrabold tracking-tight text-rose-200">
+                            {storeData ? formatNumber(outOfStockCount) : "—"}
                           </dd>
                         </div>
                       </dl>
                     </div>
+                  </section>
 
-                    <div className="rounded-3xl border border-border/70 bg-card p-5 shadow-sm sm:p-6">
-                      <h3 className="text-base font-extrabold text-brand-deep">
-                        Tips for a great listing
-                      </h3>
-                      <ul className="mt-4 space-y-3.5 text-xs leading-relaxed text-muted-foreground">
-                        <li className="flex gap-3">
-                          <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-                            <ImagePlus className="size-4" />
-                          </span>
-                          <span>
-                            <strong className="text-foreground/80">
-                              Use a bright photo.
-                            </strong>{" "}
-                            Clear, well-lit images help shoppers decide faster.
-                          </span>
-                        </li>
-                        <li className="flex gap-3">
-                          <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-amber-500/10 text-amber-600">
-                            <Tag className="size-4" />
-                          </span>
-                          <span>
-                            <strong className="text-foreground/80">
-                              Price clearly.
-                            </strong>{" "}
-                            Add a discounted price to show a strikethrough and
-                            savings badge automatically.
-                          </span>
-                        </li>
-                        <li className="flex gap-3">
-                          <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-emerald-500/10 text-emerald-600">
-                            <PackageCheck className="size-4" />
-                          </span>
-                          <span>
-                            <strong className="text-foreground/80">
-                              Keep stock accurate.
-                            </strong>{" "}
-                            You will get low-stock alerts when 5 or fewer units
-                            remain.
-                          </span>
-                        </li>
-                        <li className="flex gap-3">
-                          <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-violet-500/10 text-violet-600">
-                            <Sparkles className="size-4" />
-                          </span>
-                          <span>
-                            <strong className="text-foreground/80">
-                              Write a helpful description.
-                            </strong>{" "}
-                            Mention freshness, origin or serving ideas.
-                          </span>
-                        </li>
-                      </ul>
-                    </div>
-                  </aside>
+                  <ProductForm
+                    key={addFormKey}
+                    mode="create"
+                    showPreview
+                    storeName={storeName}
+                    onSubmit={handleCreateProduct}
+                  />
                 </div>
               )}
 

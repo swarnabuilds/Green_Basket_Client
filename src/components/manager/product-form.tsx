@@ -1,7 +1,13 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
+import { motion } from "motion/react";
 import {
+  Boxes,
+  Check,
+  CheckCircle2,
+  DollarSign,
+  Eye,
   ImagePlus,
   Loader2,
   Plus,
@@ -10,6 +16,8 @@ import {
   Store,
   Tag,
   Trash2,
+  Upload,
+  type LucideIcon,
 } from "lucide-react";
 import { useToast } from "@/components/toast-provider";
 import {
@@ -40,10 +48,12 @@ type ProductFormProps = {
   initial?: ApiProduct | null;
   onSubmit: (values: ProductInput) => Promise<void>;
   onCancel?: () => void;
+  /** Show the live storefront preview + tips column (used on Add Products). */
+  showPreview?: boolean;
 };
 
 const inputClass =
-  "h-11 w-full rounded-xl border border-border bg-background px-3.5 text-sm text-foreground outline-none transition placeholder:text-muted-foreground/70 focus:border-primary focus:ring-4 focus:ring-primary/10 disabled:opacity-60";
+  "h-12 w-full rounded-2xl border border-border bg-background px-4 text-sm text-foreground outline-none transition placeholder:text-muted-foreground/70 focus:border-primary focus:ring-4 focus:ring-primary/10 disabled:opacity-60";
 
 const errorInputClass =
   "border-rose-400 focus:border-rose-400 focus:ring-rose-500/10";
@@ -51,6 +61,66 @@ const errorInputClass =
 const categoryOptions = Array.from(
   new Set([...categories.map((category) => category.name), "Other"]),
 );
+
+/* -------------------------------------------------------------------------- */
+/*  Small building blocks                                                     */
+/* -------------------------------------------------------------------------- */
+
+function FormSection({
+  step,
+  icon: Icon,
+  title,
+  hint,
+  done,
+  children,
+}: {
+  step: number;
+  icon: LucideIcon;
+  title: string;
+  hint: string;
+  done?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <section className="rounded-[1.75rem] border border-border/70 bg-card p-5 shadow-sm transition-shadow focus-within:shadow-lg focus-within:shadow-emerald-950/5 sm:p-6">
+      <div className="flex items-start gap-3.5">
+        <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-emerald-500 to-lime-400 text-white shadow-lg shadow-emerald-950/15">
+          <Icon className="size-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-base font-extrabold tracking-tight text-brand-deep">
+              {title}
+            </h3>
+            <span className="rounded-full bg-secondary px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
+              Step {step}
+            </span>
+            {done && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                <CheckCircle2 className="size-3" />
+                Ready
+              </span>
+            )}
+          </div>
+          <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+            {hint}
+          </p>
+        </div>
+      </div>
+      <div className="mt-5">{children}</div>
+    </section>
+  );
+}
+
+function FieldError({ children }: { children: ReactNode }) {
+  return (
+    <p className="mt-1.5 text-[11px] font-semibold text-rose-600">{children}</p>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Product form                                                              */
+/* -------------------------------------------------------------------------- */
 
 /**
  * Shared Add / Edit product form.
@@ -63,6 +133,7 @@ export function ProductForm({
   initial,
   onSubmit,
   onCancel,
+  showPreview = false,
 }: ProductFormProps) {
   const { toast } = useToast();
   const fileInputId = useId();
@@ -79,15 +150,14 @@ export function ProductForm({
       : "",
   );
   const [unit, setUnit] = useState(initial?.unit ?? "");
-  const [stock, setStock] = useState(
-    initial ? String(initial.stock) : "",
-  );
+  const [stock, setStock] = useState(initial ? String(initial.stock) : "");
   const [image, setImage] = useState(initial?.image ?? "");
 
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [dragging, setDragging] = useState(false);
 
   const options = categoryOptions.includes(category)
     ? categoryOptions
@@ -97,9 +167,12 @@ export function ProductForm({
   const previewTint =
     selectedCategory?.tint ?? "from-emerald-100 via-lime-50 to-teal-100";
 
+  /* --------------------------- Live price preview -------------------------- */
+
   const priceValue = Number(price);
   const discountValue = Number(discountedPrice);
-  const hasValidPrice = price.trim() !== "" && Number.isFinite(priceValue) && priceValue > 0;
+  const hasValidPrice =
+    price.trim() !== "" && Number.isFinite(priceValue) && priceValue > 0;
   const hasValidDiscount =
     discountedPrice.trim() !== "" &&
     Number.isFinite(discountValue) &&
@@ -116,17 +189,42 @@ export function ProductForm({
       ? Math.round((1 - discountValue / priceValue) * 100)
       : 0;
 
+  /* --------------------------- Live stock preview -------------------------- */
+
+  const stockValue = Number(stock);
+  const stockState =
+    stock.trim() === "" || !Number.isInteger(stockValue) || stockValue < 0
+      ? null
+      : stockValue === 0
+        ? { label: "Out of stock", chip: "bg-rose-500/10 text-rose-600" }
+        : stockValue <= 5
+          ? { label: "Low stock", chip: "bg-amber-500/10 text-amber-700" }
+          : { label: "In stock", chip: "bg-emerald-500/10 text-emerald-700" };
+
+  /* ------------------------ Section readiness (footer) --------------------- */
+
+  const detailsReady =
+    name.trim().length >= 2 && description.trim().length >= 10;
+  const pricingReady =
+    hasValidPrice && (discountedPrice.trim() === "" || hasValidDiscount);
+  const inventoryReady =
+    unit.trim().length > 0 &&
+    stock.trim() !== "" &&
+    Number.isInteger(stockValue) &&
+    stockValue >= 0;
+  const readyCount = [detailsReady, pricingReady, inventoryReady].filter(
+    Boolean,
+  ).length;
+
   const clearError = (key: keyof FieldErrors) => {
     setErrors((previous) =>
       previous[key] ? { ...previous, [key]: undefined } : previous,
     );
   };
 
-  const handleFileChange = async (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
+  /* ------------------------------- Image upload ---------------------------- */
+
+  const applyImageFile = async (file: File | undefined) => {
     if (!file) return;
 
     setUploading(true);
@@ -149,6 +247,23 @@ export function ProductForm({
       setUploading(false);
     }
   };
+
+  const handleFileChange = async (
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    await applyImageFile(file);
+  };
+
+  const handleDrop = async (event: React.DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setDragging(false);
+    if (submitting || uploading) return;
+    await applyImageFile(event.dataTransfer.files?.[0]);
+  };
+
+  /* -------------------------------- Validation ----------------------------- */
 
   const validate = ():
     | { values: ProductInput; errors: null }
@@ -197,7 +312,6 @@ export function ProductForm({
       next.unit = "Unit must be 1 to 30 characters (for example: 500 g).";
     }
 
-    const stockValue = Number(stock);
     if (
       stock.trim() === "" ||
       !Number.isInteger(stockValue) ||
@@ -254,7 +368,9 @@ export function ProductForm({
 
   const busy = submitting || uploading;
 
-  return (
+  /* ------------------------------- Form body ------------------------------- */
+
+  const formBody = (
     <form onSubmit={handleSubmit} className="space-y-5" noValidate>
       {formError && (
         <div
@@ -265,397 +381,691 @@ export function ProductForm({
         </div>
       )}
 
-      {/* Image upload */}
-      <div>
-        <span className="mb-1.5 block text-xs font-bold text-foreground/80">
-          Product image
-        </span>
-        <div className="grid gap-4 sm:grid-cols-[1.15fr_1fr] sm:items-center">
-          <div className="relative overflow-hidden rounded-2xl border border-border/70">
+      {/* 1. Photo */}
+      <FormSection
+        step={1}
+        icon={ImagePlus}
+        title="Product photo"
+        hint="A bright, clear photo helps shoppers pick your product faster."
+      >
+        <div
+          onDragOver={(event) => {
+            event.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={handleDrop}
+          className={cn(
+            "relative overflow-hidden rounded-2xl border-2 border-dashed p-3 transition-all",
+            dragging
+              ? "border-primary bg-primary/10 ring-4 ring-primary/10"
+              : "border-border bg-secondary/30 hover:border-primary/40 hover:bg-primary/5",
+            image && "border-solid border-primary/20 bg-secondary/20",
+          )}
+        >
+          {image ? (
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+              <div className="relative w-full shrink-0 overflow-hidden rounded-2xl sm:w-52">
+                <ProductThumb
+                  image={image}
+                  emoji={previewEmoji}
+                  tint={previewTint}
+                  alt={name.trim() || "Product preview"}
+                  className="aspect-[4/3] w-full"
+                  emojiClassName="text-5xl drop-shadow-sm"
+                />
+                <span className="absolute left-3 top-3 rounded-full bg-white/85 px-2.5 py-1 text-[10px] font-bold text-brand-deep shadow-sm backdrop-blur">
+                  Photo ready
+                </span>
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-extrabold text-brand-deep">
+                  Great shot! Your photo is ready.
+                </p>
+                <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+                  Images are resized automatically so the shop loads fast. Drop
+                  a new file here or use the buttons below.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <label
+                    htmlFor={fileInputId}
+                    className={cn(
+                      "inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-border bg-background px-4 text-xs font-bold text-brand-deep transition-colors hover:border-primary/30 hover:bg-secondary",
+                      busy && "pointer-events-none opacity-60",
+                    )}
+                  >
+                    {uploading ? (
+                      <Loader2 className="size-3.5 animate-spin" />
+                    ) : (
+                      <ImagePlus className="size-3.5 text-primary" />
+                    )}
+                    {uploading ? "Processing image…" : "Replace image"}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setImage("")}
+                    disabled={busy}
+                    className="inline-flex h-10 items-center gap-1.5 rounded-full border border-border bg-background px-4 text-xs font-bold text-rose-600 transition-colors hover:border-rose-200 hover:bg-rose-50 disabled:opacity-60"
+                  >
+                    <Trash2 className="size-3.5" />
+                    Remove
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <label
+              htmlFor={fileInputId}
+              className={cn(
+                "flex cursor-pointer flex-col items-center justify-center rounded-xl px-4 py-9 text-center",
+                busy && "pointer-events-none opacity-60",
+              )}
+            >
+              <span className="grid size-16 place-items-center rounded-3xl bg-gradient-to-br from-emerald-500 to-lime-400 text-white shadow-lg shadow-emerald-950/15">
+                {uploading ? (
+                  <Loader2 className="size-7 animate-spin" />
+                ) : (
+                  <ImagePlus className="size-7" />
+                )}
+              </span>
+              <span className="mt-4 text-sm font-extrabold text-brand-deep">
+                {uploading ? "Processing image…" : "Upload product image"}
+              </span>
+              <span className="mt-1 max-w-xs text-[11px] leading-relaxed text-muted-foreground">
+                Click to browse or drag &amp; drop a JPG or PNG up to 8 MB. No
+                photo? The category emoji is shown instead.
+              </span>
+              <span className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-full bg-brand-deep px-4 text-[11px] font-bold text-white shadow-md shadow-emerald-950/15">
+                <Upload className="size-3.5" />
+                Choose image
+              </span>
+            </label>
+          )}
+
+          <input
+            id={fileInputId}
+            type="file"
+            accept="image/*"
+            onChange={handleFileChange}
+            disabled={busy}
+            className="sr-only"
+          />
+        </div>
+      </FormSection>
+
+      {/* 2. Category */}
+      <FormSection
+        step={2}
+        icon={Tag}
+        title="Grocery category"
+        hint="Pick the shelf this product belongs to. It sets the emoji and colour."
+      >
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+          {options.map((option) => {
+            const match = categories.find((item) => item.name === option);
+            const active = category === option;
+            return (
+              <button
+                key={option}
+                type="button"
+                onClick={() => {
+                  setCategory(option);
+                  clearError("category");
+                }}
+                aria-pressed={active}
+                className={cn(
+                  "relative flex items-center gap-2.5 rounded-2xl border p-3 text-left transition-all",
+                  active
+                    ? "border-primary bg-primary/5 shadow-md shadow-emerald-950/10 ring-2 ring-primary/25"
+                    : "border-border/70 bg-background hover:border-primary/30 hover:bg-secondary/40",
+                )}
+              >
+                <span
+                  className={cn(
+                    "grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br text-xl",
+                    match?.tint ?? "from-emerald-100 to-lime-100",
+                  )}
+                >
+                  {match?.emoji ?? "🛒"}
+                </span>
+                <span className="min-w-0 text-xs font-bold leading-tight text-brand-deep">
+                  {option}
+                </span>
+                {active && (
+                  <span className="absolute right-2 top-2 grid size-5 place-items-center rounded-full bg-primary text-white shadow-sm">
+                    <Check className="size-3" />
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+        {errors.category && <FieldError>{errors.category}</FieldError>}
+      </FormSection>
+
+      {/* 3. Basic details */}
+      <FormSection
+        step={3}
+        icon={Store}
+        title="Product details"
+        hint="The store name comes from your account. Add a clear name and a short description."
+        done={detailsReady}
+      >
+        <div className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="product-store"
+                className="mb-1.5 block text-xs font-bold text-foreground/80"
+              >
+                Store name
+              </label>
+              <div className="relative">
+                <Store className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  id="product-store"
+                  type="text"
+                  value={storeName}
+                  readOnly
+                  className={cn(
+                    inputClass,
+                    "cursor-default bg-secondary/50 pl-11 text-muted-foreground",
+                  )}
+                />
+              </div>
+              <p className="mt-1.5 text-[11px] text-muted-foreground">
+                Your assigned store — added automatically.
+              </p>
+            </div>
+
+            <div>
+              <label
+                htmlFor="product-name"
+                className="mb-1.5 block text-xs font-bold text-foreground/80"
+              >
+                Product name
+              </label>
+              <input
+                id="product-name"
+                type="text"
+                value={name}
+                maxLength={80}
+                onChange={(event) => {
+                  setName(event.target.value);
+                  clearError("name");
+                }}
+                placeholder="e.g. Organic Baby Spinach"
+                aria-invalid={Boolean(errors.name)}
+                className={cn(inputClass, errors.name && errorInputClass)}
+              />
+              {errors.name && <FieldError>{errors.name}</FieldError>}
+            </div>
+          </div>
+
+          <div>
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <label
+                htmlFor="product-description"
+                className="text-xs font-bold text-foreground/80"
+              >
+                Description
+              </label>
+              <span className="text-[10px] font-semibold text-muted-foreground">
+                {description.trim().length}/600
+              </span>
+            </div>
+            <textarea
+              id="product-description"
+              rows={4}
+              value={description}
+              maxLength={600}
+              onChange={(event) => {
+                setDescription(event.target.value);
+                clearError("description");
+              }}
+              placeholder="Tell shoppers what makes this product special — freshness, origin, taste or best uses."
+              aria-invalid={Boolean(errors.description)}
+              className={cn(
+                "w-full resize-y rounded-2xl border border-border bg-background px-4 py-3 text-sm leading-relaxed text-foreground outline-none transition placeholder:text-muted-foreground/70 focus:border-primary focus:ring-4 focus:ring-primary/10",
+                errors.description && errorInputClass,
+              )}
+            />
+            {errors.description && (
+              <FieldError>{errors.description}</FieldError>
+            )}
+          </div>
+        </div>
+      </FormSection>
+
+      {/* 4. Pricing */}
+      <FormSection
+        step={4}
+        icon={DollarSign}
+        title="Price &amp; discount"
+        hint="Set the regular price. Add a discounted price only when the product is on sale."
+        done={pricingReady}
+      >
+        <div className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="product-price"
+                className="mb-1.5 block text-xs font-bold text-foreground/80"
+              >
+                Price (USD)
+              </label>
+              <div className="relative">
+                <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm font-bold text-muted-foreground">
+                  $
+                </span>
+                <input
+                  id="product-price"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  inputMode="decimal"
+                  value={price}
+                  onChange={(event) => {
+                    setPrice(event.target.value);
+                    clearError("price");
+                    clearError("discountedPrice");
+                  }}
+                  placeholder="0.00"
+                  aria-invalid={Boolean(errors.price)}
+                  className={cn(
+                    inputClass,
+                    "pl-8",
+                    errors.price && errorInputClass,
+                  )}
+                />
+              </div>
+              {errors.price && <FieldError>{errors.price}</FieldError>}
+            </div>
+
+            <div>
+              <label
+                htmlFor="product-discount"
+                className="mb-1.5 block text-xs font-bold text-foreground/80"
+              >
+                Discounted price{" "}
+                <span className="font-medium text-muted-foreground">
+                  (optional)
+                </span>
+              </label>
+              <div className="relative">
+                <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm font-bold text-muted-foreground">
+                  $
+                </span>
+                <input
+                  id="product-discount"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  inputMode="decimal"
+                  value={discountedPrice}
+                  onChange={(event) => {
+                    setDiscountedPrice(event.target.value);
+                    clearError("discountedPrice");
+                  }}
+                  placeholder="Leave blank if not on sale"
+                  aria-invalid={Boolean(errors.discountedPrice)}
+                  className={cn(
+                    inputClass,
+                    "pl-8",
+                    errors.discountedPrice && errorInputClass,
+                  )}
+                />
+              </div>
+              {errors.discountedPrice ? (
+                <FieldError>{errors.discountedPrice}</FieldError>
+              ) : (
+                <p className="mt-1.5 text-[11px] text-muted-foreground">
+                  Must be lower than the regular price.
+                </p>
+              )}
+            </div>
+          </div>
+
+          {effectivePreview !== null && (
+            <motion.div
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.25 }}
+              className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-emerald-950 to-green-900 px-4 py-3.5 text-white shadow-lg shadow-emerald-950/15"
+            >
+              <div
+                aria-hidden
+                className="bg-dot-pattern pointer-events-none absolute inset-0 opacity-20"
+              />
+              <div className="relative flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span className="grid size-9 place-items-center rounded-xl bg-white/10 text-brand-lime backdrop-blur">
+                    <Tag className="size-4" />
+                  </span>
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-white/60">
+                      Shoppers will pay
+                    </p>
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-xl font-extrabold tracking-tight text-white">
+                        {formatPrice(effectivePreview)}
+                      </span>
+                      {hasValidDiscount && (
+                        <span className="text-xs font-semibold text-white/50 line-through">
+                          {formatPrice(priceValue)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                {hasValidDiscount && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-lime-400/20 px-3 py-1.5 text-[11px] font-extrabold text-lime-200 ring-1 ring-inset ring-lime-300/30">
+                    <Sparkles className="size-3.5" />
+                    Save {savingsPercent}%
+                  </span>
+                )}
+              </div>
+            </motion.div>
+          )}
+        </div>
+      </FormSection>
+
+      {/* 5. Inventory */}
+      <FormSection
+        step={5}
+        icon={Boxes}
+        title="Unit &amp; stock"
+        hint="How is it sold, and how many do you have ready to ship?"
+        done={inventoryReady}
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor="product-unit"
+              className="mb-1.5 block text-xs font-bold text-foreground/80"
+            >
+              Unit
+            </label>
+            <input
+              id="product-unit"
+              type="text"
+              value={unit}
+              maxLength={30}
+              onChange={(event) => {
+                setUnit(event.target.value);
+                clearError("unit");
+              }}
+              placeholder="e.g. 500 g, 1 kg, 6 pcs"
+              aria-invalid={Boolean(errors.unit)}
+              className={cn(inputClass, errors.unit && errorInputClass)}
+            />
+            {errors.unit ? (
+              <FieldError>{errors.unit}</FieldError>
+            ) : (
+              <p className="mt-1.5 text-[11px] text-muted-foreground">
+                Shown next to the price, like “$2.49 / 500 g”.
+              </p>
+            )}
+          </div>
+
+          <div>
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <label
+                htmlFor="product-stock"
+                className="text-xs font-bold text-foreground/80"
+              >
+                Stock quantity
+              </label>
+              {stockState && (
+                <span
+                  className={cn(
+                    "rounded-full px-2 py-0.5 text-[10px] font-bold",
+                    stockState.chip,
+                  )}
+                >
+                  {stockState.label}
+                </span>
+              )}
+            </div>
+            <input
+              id="product-stock"
+              type="number"
+              min="0"
+              step="1"
+              inputMode="numeric"
+              value={stock}
+              onChange={(event) => {
+                setStock(event.target.value);
+                clearError("stock");
+              }}
+              placeholder="e.g. 24"
+              aria-invalid={Boolean(errors.stock)}
+              className={cn(inputClass, errors.stock && errorInputClass)}
+            />
+            {errors.stock ? (
+              <FieldError>{errors.stock}</FieldError>
+            ) : (
+              <p className="mt-1.5 text-[11px] text-muted-foreground">
+                5 or fewer triggers a low-stock alert.
+              </p>
+            )}
+          </div>
+        </div>
+      </FormSection>
+
+      {/* Footer */}
+      <div className="rounded-[1.75rem] border border-border/70 bg-card/80 p-4 shadow-sm backdrop-blur sm:p-5">
+        <div className="flex flex-col-reverse gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex gap-1">
+              {[detailsReady, pricingReady, inventoryReady].map(
+                (ready, index) => (
+                  <span
+                    key={index}
+                    className={cn(
+                      "h-1.5 w-8 rounded-full transition-colors",
+                      ready ? "bg-primary" : "bg-border",
+                    )}
+                  />
+                ),
+              )}
+            </div>
+            <span className="text-[11px] font-bold text-muted-foreground">
+              {readyCount} of 3 details ready
+            </span>
+          </div>
+
+          <div className="flex flex-col-reverse gap-2.5 sm:flex-row sm:items-center">
+            {onCancel && (
+              <button
+                type="button"
+                onClick={onCancel}
+                disabled={submitting}
+                className="inline-flex h-12 items-center justify-center rounded-full border border-border bg-background px-6 text-xs font-bold text-brand-deep transition-colors hover:bg-secondary disabled:opacity-60"
+              >
+                Cancel
+              </button>
+            )}
+            <button
+              type="submit"
+              disabled={busy}
+              className="group inline-flex h-12 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-emerald-600 via-green-600 to-lime-500 px-7 text-sm font-extrabold text-white shadow-lg shadow-emerald-950/20 transition-all hover:-translate-y-0.5 hover:shadow-xl hover:shadow-emerald-950/25 disabled:pointer-events-none disabled:opacity-60"
+            >
+              {submitting ? (
+                <Spinner className="size-4" />
+              ) : mode === "create" ? (
+                <Plus className="size-4 transition-transform group-hover:rotate-90" />
+              ) : (
+                <Save className="size-4" />
+              )}
+              {submitting
+                ? mode === "create"
+                  ? "Adding product…"
+                  : "Saving changes…"
+                : mode === "create"
+                  ? "Add Product"
+                  : "Save Changes"}
+            </button>
+          </div>
+        </div>
+      </div>
+    </form>
+  );
+
+  if (!showPreview) return formBody;
+
+  /* ------------------------- Preview + tips column ------------------------- */
+
+  return (
+    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_330px] xl:items-start">
+      {formBody}
+
+      <aside className="space-y-5 xl:sticky xl:top-24">
+        {/* Live storefront preview */}
+        <div className="rounded-[2rem] border border-border/70 bg-card p-4 shadow-xl shadow-emerald-950/5">
+          <div className="flex items-center justify-between gap-2 px-1">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-primary">
+              <Eye className="size-3.5" />
+              Live preview
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[10px] font-bold text-emerald-700">
+              <span className="relative flex size-1.5">
+                <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex size-1.5 rounded-full bg-emerald-500" />
+              </span>
+              Updates live
+            </span>
+          </div>
+
+          <div className="relative mt-3 overflow-hidden rounded-2xl">
             <ProductThumb
               image={image || null}
               emoji={previewEmoji}
               tint={previewTint}
               alt={name.trim() || "Product preview"}
               className="aspect-[4/3] w-full"
-              emojiClassName="text-6xl drop-shadow-sm"
+              emojiClassName="text-7xl drop-shadow-sm"
             />
             <span className="absolute left-3 top-3 rounded-full bg-white/85 px-2.5 py-1 text-[10px] font-bold text-brand-deep shadow-sm backdrop-blur">
-              {image ? "Photo ready" : "Preview"}
+              {previewEmoji} {category}
             </span>
-            {image && (
-              <button
-                type="button"
-                onClick={() => setImage("")}
-                disabled={busy}
-                aria-label="Remove product image"
-                className="absolute right-3 top-3 grid size-9 place-items-center rounded-full bg-white/90 text-rose-600 shadow-sm backdrop-blur transition-colors hover:bg-white disabled:opacity-60"
-              >
-                <Trash2 className="size-4" />
-              </button>
+            {hasValidDiscount && (
+              <span className="absolute right-3 top-3 rounded-full bg-rose-500 px-2.5 py-1 text-[10px] font-extrabold text-white shadow-md">
+                -{savingsPercent}%
+              </span>
             )}
           </div>
 
-          <div>
-            <label
-              htmlFor={fileInputId}
+          <div className="mt-4 px-1">
+            <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-primary">
+              <Store className="size-3" />
+              <span className="truncate">{storeName}</span>
+            </p>
+            <h3
               className={cn(
-                "inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border border-border bg-background px-5 text-xs font-bold text-brand-deep transition-colors hover:border-primary/30 hover:bg-secondary",
-                busy && "pointer-events-none opacity-60",
+                "mt-1.5 text-lg font-extrabold leading-tight tracking-tight text-brand-deep",
+                !name.trim() && "text-muted-foreground/50",
               )}
             >
-              {uploading ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <ImagePlus className="size-4 text-primary" />
-              )}
-              {uploading
-                ? "Processing image…"
-                : image
-                  ? "Replace image"
-                  : "Upload product image"}
-            </label>
-            <input
-              id={fileInputId}
-              type="file"
-              accept="image/*"
-              onChange={handleFileChange}
-              disabled={busy}
-              className="sr-only"
-            />
-            <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
-              JPG or PNG up to 8 MB. Images are resized automatically so the
-              storefront loads fast. If you skip this, the category emoji is
-              shown instead.
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Store + name */}
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label
-            htmlFor="product-store"
-            className="mb-1.5 block text-xs font-bold text-foreground/80"
-          >
-            Store name
-          </label>
-          <div className="relative">
-            <Store className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <input
-              id="product-store"
-              type="text"
-              value={storeName}
-              readOnly
+              {name.trim() || "Your product name"}
+            </h3>
+            <p
               className={cn(
-                inputClass,
-                "cursor-default bg-secondary/50 pl-10 text-muted-foreground",
+                "mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground",
+                !description.trim() && "italic text-muted-foreground/60",
               )}
-            />
-          </div>
-        </div>
-
-        <div>
-          <label
-            htmlFor="product-name"
-            className="mb-1.5 block text-xs font-bold text-foreground/80"
-          >
-            Product name
-          </label>
-          <input
-            id="product-name"
-            type="text"
-            value={name}
-            maxLength={80}
-            onChange={(event) => {
-              setName(event.target.value);
-              clearError("name");
-            }}
-            placeholder="e.g. Organic Baby Spinach"
-            aria-invalid={Boolean(errors.name)}
-            className={cn(inputClass, errors.name && errorInputClass)}
-          />
-          {errors.name && (
-            <p className="mt-1.5 text-[11px] font-semibold text-rose-600">
-              {errors.name}
+            >
+              {description.trim() ||
+                "A short, helpful description will appear here."}
             </p>
-          )}
-        </div>
-      </div>
 
-      {/* Category */}
-      <div>
-        <label
-          htmlFor="product-category"
-          className="mb-1.5 block text-xs font-bold text-foreground/80"
-        >
-          Grocery category
-        </label>
-        <select
-          id="product-category"
-          value={category}
-          onChange={(event) => {
-            setCategory(event.target.value);
-            clearError("category");
-          }}
-          aria-invalid={Boolean(errors.category)}
-          className={cn(
-            inputClass,
-            "cursor-pointer appearance-none",
-            errors.category && errorInputClass,
-          )}
-        >
-          {options.map((option) => {
-            const match = categories.find((item) => item.name === option);
-            return (
-              <option key={option} value={option}>
-                {match ? `${match.emoji} ${option}` : option}
-              </option>
-            );
-          })}
-        </select>
-        {errors.category && (
-          <p className="mt-1.5 text-[11px] font-semibold text-rose-600">
-            {errors.category}
-          </p>
-        )}
-      </div>
-
-      {/* Description */}
-      <div>
-        <div className="mb-1.5 flex items-center justify-between gap-2">
-          <label
-            htmlFor="product-description"
-            className="text-xs font-bold text-foreground/80"
-          >
-            Description
-          </label>
-          <span className="text-[10px] font-semibold text-muted-foreground">
-            {description.trim().length}/600
-          </span>
-        </div>
-        <textarea
-          id="product-description"
-          rows={4}
-          value={description}
-          maxLength={600}
-          onChange={(event) => {
-            setDescription(event.target.value);
-            clearError("description");
-          }}
-          placeholder="Tell shoppers what makes this product special — freshness, origin, taste or best uses."
-          aria-invalid={Boolean(errors.description)}
-          className={cn(
-            "w-full resize-y rounded-xl border border-border bg-background px-3.5 py-3 text-sm leading-relaxed text-foreground outline-none transition placeholder:text-muted-foreground/70 focus:border-primary focus:ring-4 focus:ring-primary/10",
-            errors.description && errorInputClass,
-          )}
-        />
-        {errors.description && (
-          <p className="mt-1.5 text-[11px] font-semibold text-rose-600">
-            {errors.description}
-          </p>
-        )}
-      </div>
-
-      {/* Price + discount */}
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label
-            htmlFor="product-price"
-            className="mb-1.5 block text-xs font-bold text-foreground/80"
-          >
-            Price (USD)
-          </label>
-          <div className="relative">
-            <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-muted-foreground">
-              $
-            </span>
-            <input
-              id="product-price"
-              type="number"
-              min="0"
-              step="0.01"
-              inputMode="decimal"
-              value={price}
-              onChange={(event) => {
-                setPrice(event.target.value);
-                clearError("price");
-                clearError("discountedPrice");
-              }}
-              placeholder="0.00"
-              aria-invalid={Boolean(errors.price)}
-              className={cn(inputClass, "pl-7", errors.price && errorInputClass)}
-            />
-          </div>
-          {errors.price && (
-            <p className="mt-1.5 text-[11px] font-semibold text-rose-600">
-              {errors.price}
-            </p>
-          )}
-        </div>
-
-        <div>
-          <label
-            htmlFor="product-discount"
-            className="mb-1.5 block text-xs font-bold text-foreground/80"
-          >
-            Discounted price{" "}
-            <span className="font-medium text-muted-foreground">
-              (optional)
-            </span>
-          </label>
-          <div className="relative">
-            <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-muted-foreground">
-              $
-            </span>
-            <input
-              id="product-discount"
-              type="number"
-              min="0"
-              step="0.01"
-              inputMode="decimal"
-              value={discountedPrice}
-              onChange={(event) => {
-                setDiscountedPrice(event.target.value);
-                clearError("discountedPrice");
-              }}
-              placeholder="Leave blank if not on sale"
-              aria-invalid={Boolean(errors.discountedPrice)}
-              className={cn(
-                inputClass,
-                "pl-7",
-                errors.discountedPrice && errorInputClass,
+            <div className="mt-4 flex items-end justify-between gap-3">
+              <div>
+                <div className="flex items-baseline gap-2">
+                  <span
+                    className={cn(
+                      "text-2xl font-extrabold tracking-tight text-brand-deep",
+                      effectivePreview === null && "text-muted-foreground/50",
+                    )}
+                  >
+                    {effectivePreview !== null
+                      ? formatPrice(effectivePreview)
+                      : "$0.00"}
+                  </span>
+                  {hasValidDiscount && (
+                    <span className="text-xs font-semibold text-muted-foreground line-through">
+                      {formatPrice(priceValue)}
+                    </span>
+                  )}
+                </div>
+                <p className="mt-0.5 text-[11px] font-semibold text-muted-foreground">
+                  per {unit.trim() || "unit"}
+                </p>
+              </div>
+              {stockState && (
+                <span
+                  className={cn(
+                    "shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold",
+                    stockState.chip,
+                  )}
+                >
+                  {stockState.label}
+                </span>
               )}
-            />
+            </div>
+
+            <div className="mt-4 flex h-11 select-none items-center justify-center gap-1.5 rounded-full bg-brand-deep text-xs font-bold text-white/90">
+              <Plus className="size-3.5" />
+              Add to basket
+            </div>
+            <p className="mt-2 text-center text-[10px] text-muted-foreground">
+              Shoppers will see this card in the shop.
+            </p>
           </div>
-          {errors.discountedPrice ? (
-            <p className="mt-1.5 text-[11px] font-semibold text-rose-600">
-              {errors.discountedPrice}
-            </p>
-          ) : (
-            <p className="mt-1.5 text-[11px] text-muted-foreground">
-              Must be lower than the regular price.
-            </p>
-          )}
         </div>
-      </div>
 
-      {effectivePreview !== null && (
-        <div className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-primary/20 bg-primary/5 px-4 py-3 text-xs font-semibold text-brand-deep">
-          <Tag className="size-4 text-primary" />
-          Shoppers will pay{" "}
-          <span className="font-extrabold">{formatPrice(effectivePreview)}</span>
-          {hasValidDiscount && (
-            <>
-              <span className="text-border">•</span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/10 px-2 py-0.5 text-[10px] font-bold text-rose-600">
-                <Sparkles className="size-3" />
-                Save {savingsPercent}%
+        {/* Tips */}
+        <div className="rounded-[2rem] border border-primary/20 bg-gradient-to-br from-primary/10 via-card to-accent/40 p-5 shadow-sm">
+          <h4 className="flex items-center gap-2 text-sm font-extrabold text-brand-deep">
+            <Sparkles className="size-4 text-primary" />
+            Tips for a great listing
+          </h4>
+          <ul className="mt-3.5 space-y-3 text-[11px] leading-relaxed text-muted-foreground">
+            <li className="flex gap-2.5">
+              <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-card text-primary shadow-sm">
+                <ImagePlus className="size-3.5" />
               </span>
-              <span className="text-muted-foreground line-through">
-                {formatPrice(priceValue)}
+              <span>
+                <strong className="text-foreground/80">
+                  Use a bright photo.
+                </strong>{" "}
+                Clear, well-lit images help shoppers decide faster.
               </span>
-            </>
-          )}
+            </li>
+            <li className="flex gap-2.5">
+              <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-card text-amber-600 shadow-sm">
+                <Tag className="size-3.5" />
+              </span>
+              <span>
+                <strong className="text-foreground/80">Price clearly.</strong>{" "}
+                Add a discounted price to show a strikethrough and savings badge
+                automatically.
+              </span>
+            </li>
+            <li className="flex gap-2.5">
+              <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-card text-emerald-600 shadow-sm">
+                <Boxes className="size-3.5" />
+              </span>
+              <span>
+                <strong className="text-foreground/80">
+                  Keep stock accurate.
+                </strong>{" "}
+                You will get a low-stock alert when 5 or fewer units remain.
+              </span>
+            </li>
+          </ul>
         </div>
-      )}
-
-      {/* Unit + stock */}
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label
-            htmlFor="product-unit"
-            className="mb-1.5 block text-xs font-bold text-foreground/80"
-          >
-            Unit
-          </label>
-          <input
-            id="product-unit"
-            type="text"
-            value={unit}
-            maxLength={30}
-            onChange={(event) => {
-              setUnit(event.target.value);
-              clearError("unit");
-            }}
-            placeholder="e.g. 500 g, 1 kg, 6 pcs"
-            aria-invalid={Boolean(errors.unit)}
-            className={cn(inputClass, errors.unit && errorInputClass)}
-          />
-          {errors.unit && (
-            <p className="mt-1.5 text-[11px] font-semibold text-rose-600">
-              {errors.unit}
-            </p>
-          )}
-        </div>
-
-        <div>
-          <label
-            htmlFor="product-stock"
-            className="mb-1.5 block text-xs font-bold text-foreground/80"
-          >
-            Stock quantity
-          </label>
-          <input
-            id="product-stock"
-            type="number"
-            min="0"
-            step="1"
-            inputMode="numeric"
-            value={stock}
-            onChange={(event) => {
-              setStock(event.target.value);
-              clearError("stock");
-            }}
-            placeholder="e.g. 24"
-            aria-invalid={Boolean(errors.stock)}
-            className={cn(inputClass, errors.stock && errorInputClass)}
-          />
-          {errors.stock ? (
-            <p className="mt-1.5 text-[11px] font-semibold text-rose-600">
-              {errors.stock}
-            </p>
-          ) : (
-            <p className="mt-1.5 text-[11px] text-muted-foreground">
-              5 or fewer triggers a low-stock alert.
-            </p>
-          )}
-        </div>
-      </div>
-
-      <div className="flex flex-col-reverse gap-2.5 border-t border-border/70 pt-5 sm:flex-row sm:justify-end">
-        {onCancel && (
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={submitting}
-            className="inline-flex h-11 items-center justify-center rounded-full border border-border bg-background px-6 text-xs font-bold text-brand-deep transition-colors hover:bg-secondary disabled:opacity-60"
-          >
-            Cancel
-          </button>
-        )}
-        <button
-          type="submit"
-          disabled={busy}
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-brand-deep px-6 text-xs font-bold text-white shadow-lg shadow-emerald-950/10 transition-all hover:bg-primary disabled:pointer-events-none disabled:opacity-60"
-        >
-          {submitting ? (
-            <Spinner className="size-3.5" />
-          ) : mode === "create" ? (
-            <Plus className="size-4" />
-          ) : (
-            <Save className="size-3.5" />
-          )}
-          {submitting
-            ? mode === "create"
-              ? "Adding product…"
-              : "Saving changes…"
-            : mode === "create"
-              ? "Add Product"
-              : "Save Changes"}
-        </button>
-      </div>
-    </form>
+      </aside>
+    </div>
   );
 }
