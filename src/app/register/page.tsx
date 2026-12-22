@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion } from "motion/react";
 import {
   ArrowRight,
   Check,
@@ -384,17 +383,14 @@ export default function RegisterPage() {
             {roleOptions.map((option) => {
               const selected = role === option.value;
               return (
-                <motion.button
+                <button
                   key={option.value}
                   type="button"
                   role="radio"
                   aria-checked={selected}
                   onClick={() => setRole(option.value)}
-                  whileHover={{ y: -2 }}
-                  whileTap={{ scale: 0.98 }}
-                  transition={{ type: "spring", stiffness: 380, damping: 24 }}
                   className={cn(
-                    "flex items-start gap-2.5 rounded-2xl border p-3.5 text-left transition-colors",
+                    "flex items-start gap-2.5 rounded-2xl border p-3.5 text-left transition-all hover:-translate-y-0.5 active:scale-[0.98]",
                     selected
                       ? "border-primary bg-primary/10 ring-2 ring-primary/20"
                       : "border-border bg-background hover:border-primary/30 hover:bg-secondary/60",
@@ -418,19 +414,16 @@ export default function RegisterPage() {
                       {option.description}
                     </span>
                   </span>
-                </motion.button>
+                </button>
               );
             })}
           </div>
         </div>
 
-        <motion.button
+        <button
           type="submit"
           disabled={loading || googleLoading}
-          whileHover={{ scale: 1.01 }}
-          whileTap={{ scale: 0.985 }}
-          transition={{ type: "spring", stiffness: 420, damping: 26 }}
-          className="group inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-deep text-sm font-bold text-white shadow-lg shadow-emerald-950/15 transition-colors hover:bg-primary disabled:cursor-not-allowed disabled:opacity-70"
+          className="group inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-deep text-sm font-bold text-white shadow-lg shadow-emerald-950/15 transition-all hover:-translate-y-0.5 hover:bg-primary active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-70"
         >
           {loading ? (
             <>
@@ -443,7 +436,7 @@ export default function RegisterPage() {
               <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
             </>
           )}
-        </motion.button>
+        </button>
       </form>
 
       <div className="my-5 flex items-center gap-3">
@@ -454,14 +447,11 @@ export default function RegisterPage() {
         <span className="h-px flex-1 bg-border" />
       </div>
 
-      <motion.button
+      <button
         type="button"
         onClick={handleGoogle}
         disabled={googleLoading || loading}
-        whileHover={{ scale: 1.01 }}
-        whileTap={{ scale: 0.985 }}
-        transition={{ type: "spring", stiffness: 420, damping: 26 }}
-        className="inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-xl border border-border bg-card text-sm font-semibold text-foreground transition-colors hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-70"
+        className="inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-xl border border-border bg-card text-sm font-semibold text-foreground transition-all hover:-translate-y-0.5 hover:bg-secondary active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-70"
       >
         {googleLoading ? (
           <Loader2 className="size-4 animate-spin" />
@@ -469,7 +459,7 @@ export default function RegisterPage() {
           <GoogleIcon />
         )}
         Continue with Google
-      </motion.button>
+      </button>
     </AuthShell>
   );
 }

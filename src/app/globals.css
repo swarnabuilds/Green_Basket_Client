@@ -332,6 +332,216 @@
   transform-origin: left;
 }
 
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-fade-in {
+  animation: fade-in 0.18s ease-out both;
+}
+
+@keyframes bar-grow {
+  from {
+    transform: scaleY(0);
+    opacity: 0.4;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes bar-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.bar-grow {
+  animation: bar-grow 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: bottom;
+}
+
+.bar-grow-x {
+  animation: bar-grow-x 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: left;
+}
+
+.animate-modal-in {
+  animation: modal-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes reveal-up {
+  from {
+    opacity: 0;
+    transform: translateY(var(--reveal-y, 18px));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.reveal-up {
+  animation: reveal-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--reveal-delay, 0ms);
+}
+
+@keyframes hero-visual-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-hero-visual {
+  animation: hero-visual-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+}
+
+.animate-toast-in {
+  animation: toast-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ---------- Fancy Add to Cart ---------- */
+
+.btn-add-cart {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background-image: linear-gradient(
+    130deg,
+    #064e3b 0%,
+    #0f766e 42%,
+    #16a34a 78%,
+    #84cc16 120%
+  );
+  background-size: 200% 200%;
+  background-position: 0% 50%;
+  box-shadow:
+    0 10px 22px -12px rgb(5 150 105 / 0.75),
+    inset 0 1px 0 rgb(255 255 255 / 0.22);
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.28s ease,
+    background-position 0.5s ease;
+}
+
+.btn-add-cart::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    110deg,
+    transparent 22%,
+    rgb(255 255 255 / 0.42) 46%,
+    transparent 72%
+  );
+  transform: translateX(-130%);
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.btn-add-cart::after {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  z-index: -1;
+  border-radius: inherit;
+  border-top: 1px solid rgb(255 255 255 / 0.24);
+  pointer-events: none;
+}
+
+.btn-add-cart:hover:not(:disabled) {
+  background-position: 100% 50%;
+  transform: translateY(-1.5px);
+  box-shadow:
+    0 16px 30px -12px rgb(5 150 105 / 0.8),
+    0 0 0 3px rgb(132 204 22 / 0.16),
+    inset 0 1px 0 rgb(255 255 255 / 0.28);
+}
+
+.btn-add-cart:hover:not(:disabled)::before {
+  transform: translateX(130%);
+}
+
+.btn-add-cart:active:not(:disabled) {
+  transform: translateY(0) scale(0.965);
+}
+
+.btn-add-cart.is-added {
+  background-image: linear-gradient(
+    130deg,
+    #047857 0%,
+    #10b981 55%,
+    #a3e635 120%
+  );
+  background-position: 100% 50%;
+  animation: cart-pop 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.btn-add-cart:disabled {
+  background-image: none;
+  box-shadow: none;
+}
+
+.added-check {
+  animation: pop-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal-up,
+  .animate-toast-in,
+  .animate-hero-visual,
+  .animate-fade-in,
+  .animate-modal-in,
+  .bar-grow,
+  .bar-grow-x,
+  .btn-add-cart.is-added,
+  .added-check {
+    animation: none;
+  }
+
+  .btn-add-cart,
+  .btn-add-cart::before {
+    transition: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-slide-progress {
     animation: none;

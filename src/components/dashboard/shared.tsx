@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowUpRight,
   CircleAlert,
@@ -336,21 +335,14 @@ export function StatCard({
   index?: number;
 }) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 18 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{
-        duration: 0.45,
-        delay: index * 0.045,
-        ease: [0.22, 1, 0.36, 1],
-      }}
-      whileHover={{ y: -4 }}
+    <div
       className={cn(
-        "group relative overflow-hidden rounded-3xl border p-5 shadow-sm transition-shadow hover:shadow-xl",
+        "animate-fade-up group relative overflow-hidden rounded-3xl border p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl",
         featured
           ? "border-emerald-900/40 bg-gradient-to-br from-slate-950 via-emerald-950 to-green-900 text-white shadow-emerald-950/15 hover:shadow-emerald-950/25"
           : "border-border/70 bg-card hover:border-primary/25 hover:shadow-emerald-950/10",
       )}
+      style={{ animationDelay: `${(index ?? 0) * 45}ms` }}
     >
       <div
         aria-hidden
@@ -399,7 +391,7 @@ export function StatCard({
       >
         {hint}
       </p>
-    </motion.div>
+    </div>
   );
 }
 
@@ -571,12 +563,10 @@ export function DashboardTabs<T extends string>({
   tabs,
   active,
   onChange,
-  layoutId,
 }: {
   tabs: DashboardTab<T>[];
   active: T;
   onChange: (id: T) => void;
-  layoutId: string;
 }) {
   return (
     <div
@@ -602,11 +592,7 @@ export function DashboardTabs<T extends string>({
             )}
           >
             {isActive && (
-              <motion.span
-                layoutId={layoutId}
-                transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                className="absolute inset-0 rounded-xl bg-brand-deep shadow-md shadow-emerald-950/15"
-              />
+              <span className="absolute inset-0 rounded-xl bg-brand-deep shadow-md shadow-emerald-950/15" />
             )}
             <span className="relative flex items-center gap-2">
               <Icon className="size-4" />
@@ -667,28 +653,20 @@ export function Modal({
   }, [open, onClose]);
 
   return (
-    <AnimatePresence>
+    <>
       {open && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.18 }}
+        <div
           role="dialog"
           aria-modal="true"
           aria-label={title}
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) onClose();
           }}
-          className="fixed inset-0 z-[90] flex items-end justify-center bg-slate-950/45 p-3 backdrop-blur-sm sm:items-center sm:p-6"
+          className="animate-fade-in fixed inset-0 z-[90] flex items-end justify-center bg-slate-950/45 p-3 backdrop-blur-sm sm:items-center sm:p-6"
         >
-          <motion.div
-            initial={{ opacity: 0, y: 28, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 18, scale: 0.97 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+          <div
             className={cn(
-              "relative max-h-[92vh] w-full overflow-y-auto rounded-3xl border border-border/70 bg-card p-5 shadow-2xl shadow-emerald-950/25 sm:p-6",
+              "animate-modal-in relative max-h-[92vh] w-full overflow-y-auto rounded-3xl border border-border/70 bg-card p-5 shadow-2xl shadow-emerald-950/25 sm:p-6",
               maxWidth,
             )}
           >
@@ -713,9 +691,9 @@ export function Modal({
               </button>
             </div>
             {children}
-          </motion.div>
-        </motion.div>
+          </div>
+        </div>
       )}
-    </AnimatePresence>
+    </>
   );
 }

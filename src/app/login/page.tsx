@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion } from "motion/react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -204,13 +203,10 @@ export default function LoginPage() {
             </div>
           </div>
 
-          <motion.button
+          <button
             type="submit"
             disabled={resetLoading}
-            whileHover={{ scale: 1.01 }}
-            whileTap={{ scale: 0.985 }}
-            transition={{ type: "spring", stiffness: 420, damping: 26 }}
-            className="group inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-deep text-sm font-bold text-white shadow-lg shadow-emerald-950/15 transition-colors hover:bg-primary disabled:cursor-not-allowed disabled:opacity-70"
+            className="group inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-deep text-sm font-bold text-white shadow-lg shadow-emerald-950/15 transition-all hover:-translate-y-0.5 hover:bg-primary active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-70"
           >
             {resetLoading ? (
               <>
@@ -223,7 +219,7 @@ export default function LoginPage() {
                 <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
               </>
             )}
-          </motion.button>
+          </button>
 
           <button
             type="button"
@@ -317,13 +313,10 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <motion.button
+        <button
           type="submit"
           disabled={loading || googleLoading}
-          whileHover={{ scale: 1.01 }}
-          whileTap={{ scale: 0.985 }}
-          transition={{ type: "spring", stiffness: 420, damping: 26 }}
-          className="group inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-deep text-sm font-bold text-white shadow-lg shadow-emerald-950/15 transition-colors hover:bg-primary disabled:cursor-not-allowed disabled:opacity-70"
+          className="group inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-deep text-sm font-bold text-white shadow-lg shadow-emerald-950/15 transition-all hover:-translate-y-0.5 hover:bg-primary active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-70"
         >
           {loading ? (
             <>
@@ -336,7 +329,7 @@ export default function LoginPage() {
               <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
             </>
           )}
-        </motion.button>
+        </button>
       </form>
 
       <div className="my-5 flex items-center gap-3">
@@ -347,14 +340,11 @@ export default function LoginPage() {
         <span className="h-px flex-1 bg-border" />
       </div>
 
-      <motion.button
+      <button
         type="button"
         onClick={handleGoogle}
         disabled={googleLoading || loading}
-        whileHover={{ scale: 1.01 }}
-        whileTap={{ scale: 0.985 }}
-        transition={{ type: "spring", stiffness: 420, damping: 26 }}
-        className="inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-xl border border-border bg-card text-sm font-semibold text-foreground transition-colors hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-70"
+        className="inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-xl border border-border bg-card text-sm font-semibold text-foreground transition-all hover:-translate-y-0.5 hover:bg-secondary active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-70"
       >
         {googleLoading ? (
           <Loader2 className="size-4 animate-spin" />
@@ -362,7 +352,7 @@ export default function LoginPage() {
           <GoogleIcon />
         )}
         Continue with Google
-      </motion.button>
+      </button>
     </AuthShell>
   );
 }

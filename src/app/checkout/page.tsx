@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { motion } from "motion/react";
 import {
   ArrowRight,
   CreditCard,
@@ -417,12 +416,7 @@ function CheckoutForm({
 
         <div className="mt-6 grid gap-5 lg:grid-cols-[1.35fr_1fr] lg:items-start">
           {/* Delivery form */}
-          <motion.section
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-            className="rounded-[2rem] border border-border/70 bg-card p-5 shadow-sm sm:p-7"
-          >
+          <section className="animate-fade-up rounded-[2rem] border border-border/70 bg-card p-5 shadow-sm sm:p-7">
             <div className="flex items-start gap-3">
               <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary">
                 <MapPin className="size-5" />
@@ -621,18 +615,12 @@ function CheckoutForm({
                 </span>
               </div>
             </form>
-          </motion.section>
+          </section>
 
           {/* Order summary */}
-          <motion.aside
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{
-              duration: 0.4,
-              delay: 0.06,
-              ease: [0.22, 1, 0.36, 1],
-            }}
-            className="rounded-[2rem] border border-border/70 bg-card p-5 shadow-sm sm:p-6 lg:sticky lg:top-24"
+          <aside
+            className="animate-fade-up rounded-[2rem] border border-border/70 bg-card p-5 shadow-sm sm:p-6 lg:sticky lg:top-24"
+            style={{ animationDelay: "60ms" }}
           >
             <div className="flex items-center justify-between gap-3">
               <div>
@@ -743,7 +731,7 @@ function CheckoutForm({
                 Free delivery on orders of {formatPrice(40)} or more.
               </p>
             </div>
-          </motion.aside>
+          </aside>
         </div>
       </div>
     </CheckoutBackdrop>

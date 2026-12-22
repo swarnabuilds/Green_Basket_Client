@@ -1,7 +1,6 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { motion } from "motion/react";
 import { Store, type LucideIcon } from "lucide-react";
 import {
   PaymentBadge,
@@ -128,12 +127,7 @@ export function CheckoutResultCard({
 
   return (
     <CheckoutBackdrop>
-      <motion.div
-        initial={{ opacity: 0, y: 18 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-        className="mx-auto w-full max-w-2xl"
-      >
+      <div className="animate-fade-up mx-auto w-full max-w-2xl">
         <div className="relative overflow-hidden rounded-[2.5rem] border border-border/70 bg-card/90 p-6 text-center shadow-xl shadow-emerald-950/5 backdrop-blur sm:p-10">
           <div
             aria-hidden
@@ -180,7 +174,7 @@ export function CheckoutResultCard({
             )}
           </div>
         </div>
-      </motion.div>
+      </div>
     </CheckoutBackdrop>
   );
 }

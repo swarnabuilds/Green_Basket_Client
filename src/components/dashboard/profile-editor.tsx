@@ -1,7 +1,6 @@
 "use client";
 
 import { useId, useState } from "react";
-import { motion } from "motion/react";
 import {
   BadgeCheck,
   CalendarDays,
@@ -175,12 +174,7 @@ export function ProfileEditor({
   return (
     <div className="grid gap-5 lg:grid-cols-[0.85fr_1.35fr] lg:items-start">
       {/* Identity card */}
-      <motion.aside
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-        className="relative overflow-hidden rounded-3xl border border-emerald-900/40 bg-gradient-to-br from-slate-950 via-emerald-950 to-green-900 p-6 text-white shadow-xl shadow-emerald-950/20"
-      >
+      <aside className="animate-fade-up relative overflow-hidden rounded-3xl border border-emerald-900/40 bg-gradient-to-br from-slate-950 via-emerald-950 to-green-900 p-6 text-white shadow-xl shadow-emerald-950/20">
         <div
           aria-hidden
           className="pointer-events-none absolute -right-16 -top-16 size-52 rounded-full bg-lime-400/20 blur-3xl"
@@ -235,14 +229,12 @@ export function ProfileEditor({
             Account status: {profile.active ? "Active" : "Inactive"}
           </p>
         </div>
-      </motion.aside>
+      </aside>
 
       {/* Edit form */}
-      <motion.div
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
-        className="rounded-3xl border border-border/70 bg-card p-5 shadow-sm sm:p-7"
+      <div
+        className="animate-fade-up rounded-3xl border border-border/70 bg-card p-5 shadow-sm sm:p-7"
+        style={{ animationDelay: "60ms" }}
       >
         <div>
           <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
@@ -439,7 +431,7 @@ export function ProfileEditor({
             </div>
           </div>
         </form>
-      </motion.div>
+      </div>
     </div>
   );
 }

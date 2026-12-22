@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowUpRight,
   BadgeCheck,
@@ -406,21 +405,14 @@ function StatCard({
   index: number;
 }) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 18 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{
-        duration: 0.45,
-        delay: index * 0.045,
-        ease: [0.22, 1, 0.36, 1],
-      }}
-      whileHover={{ y: -4 }}
+    <div
       className={cn(
-        "group relative overflow-hidden rounded-3xl border p-5 shadow-sm transition-shadow hover:shadow-xl",
+        "animate-fade-up group relative overflow-hidden rounded-3xl border p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl",
         featured
           ? "border-emerald-900/40 bg-gradient-to-br from-slate-950 via-emerald-950 to-green-900 text-white shadow-emerald-950/15 hover:shadow-emerald-950/25"
           : "border-border/70 bg-card hover:border-primary/25 hover:shadow-emerald-950/10",
       )}
+      style={{ animationDelay: `${index * 45}ms` }}
     >
       <div
         aria-hidden
@@ -469,7 +461,7 @@ function StatCard({
       >
         {hint}
       </p>
-    </motion.div>
+    </div>
   );
 }
 
@@ -931,12 +923,7 @@ export function AdminDashboard({
 
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
         {/* Hero */}
-        <motion.section
-          initial={{ opacity: 0, y: 18 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-          className="relative overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-slate-950 via-emerald-950 to-green-900 p-6 text-white shadow-2xl shadow-emerald-950/25 sm:p-8 lg:p-10"
-        >
+        <section className="animate-fade-up relative overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-slate-950 via-emerald-950 to-green-900 p-6 text-white shadow-2xl shadow-emerald-950/25 sm:p-8 lg:p-10">
           <div
             aria-hidden
             className="pointer-events-none absolute -right-16 -top-24 size-96 rounded-full bg-lime-400/25 blur-3xl"
@@ -964,18 +951,16 @@ export function AdminDashboard({
                 </span>
                 Live backend data
               </span>
-              <motion.button
+              <button
                 type="button"
                 onClick={handleRefresh}
-                whileHover={{ scale: 1.03 }}
-                whileTap={{ scale: 0.96 }}
-                className="inline-flex h-9 items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 text-[11px] font-bold text-white backdrop-blur transition-colors hover:bg-white/20"
+                className="inline-flex h-9 items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 text-[11px] font-bold text-white backdrop-blur transition-all hover:-translate-y-0.5 hover:bg-white/20 active:scale-[0.96]"
               >
                 <RefreshCw
                   className={cn("size-3.5", isRefreshing && "animate-spin")}
                 />
                 Refresh
-              </motion.button>
+              </button>
             </div>
           </div>
 
@@ -1046,7 +1031,7 @@ export function AdminDashboard({
               ))}
             </div>
           </div>
-        </motion.section>
+        </section>
 
         {/* Tabs */}
         <div className="mt-6 flex gap-1.5 overflow-x-auto rounded-2xl border border-border/70 bg-card/85 p-1.5 shadow-sm backdrop-blur">
@@ -1074,11 +1059,7 @@ export function AdminDashboard({
                 )}
               >
                 {active && (
-                  <motion.span
-                    layoutId="admin-tab-pill"
-                    transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                    className="absolute inset-0 rounded-xl bg-gradient-to-r from-brand-deep to-emerald-800 shadow-lg shadow-emerald-950/20"
-                  />
+                  <span className="absolute inset-0 rounded-xl bg-gradient-to-r from-brand-deep to-emerald-800 shadow-lg shadow-emerald-950/20" />
                 )}
                 <item.icon className="relative z-10 size-4" />
                 <span className="relative z-10">{item.label}</span>
@@ -1101,14 +1082,10 @@ export function AdminDashboard({
 
         {/* Tab content */}
         <div className="mt-6">
-          <AnimatePresence mode="wait" initial={false}>
             {tab === "overview" && (
-              <motion.div
+              <div
                 key="overview"
-                initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                className="animate-fade-up"
               >
                 {overviewLoading && !overview ? (
                   <OverviewSkeleton />
@@ -1163,21 +1140,18 @@ export function AdminDashboard({
                                 className="flex min-w-0 flex-1 flex-col items-center gap-2"
                               >
                                 <div className="flex w-full flex-1 items-end justify-center">
-                                  <motion.div
-                                    initial={{ height: 0 }}
-                                    animate={{
-                                      height: `${heightPercent}%`,
-                                    }}
-                                    transition={{
-                                      duration: 0.65,
-                                      delay: 0.08 + index * 0.05,
-                                      ease: [0.22, 1, 0.36, 1],
-                                    }}
+                                  <div
                                     title={`${day.label}: ${formatPrice(day.revenue)}`}
-                                    className="relative w-full max-w-12 overflow-hidden rounded-t-2xl bg-gradient-to-t from-emerald-700 via-emerald-500 to-lime-400 shadow-md shadow-emerald-900/10"
+                                    className="bar-grow relative w-full max-w-12 overflow-hidden rounded-t-2xl bg-gradient-to-t from-emerald-700 via-emerald-500 to-lime-400 shadow-md shadow-emerald-900/10"
+                                    style={{
+                                      height: `${heightPercent}%`,
+                                      animationDelay: `${Math.round(
+                                        (0.08 + index * 0.05) * 1000,
+                                      )}ms`,
+                                    }}
                                   >
                                     <div className="absolute inset-x-0 top-0 h-1/3 bg-white/20" />
-                                  </motion.div>
+                                  </div>
                                 </div>
                                 <div className="text-center">
                                   <p className="text-[11px] font-bold text-brand-deep">
@@ -1238,19 +1212,14 @@ export function AdminDashboard({
                                     </span>
                                   </div>
                                   <div className="mt-2 h-2 overflow-hidden rounded-full bg-secondary">
-                                    <motion.div
-                                      initial={{ width: 0 }}
-                                      animate={{
-                                        width: `${count > 0 ? Math.max(percent, 4) : 0}%`,
-                                      }}
-                                      transition={{
-                                        duration: 0.7,
-                                        ease: [0.22, 1, 0.36, 1],
-                                      }}
+                                    <div
                                       className={cn(
-                                        "h-full rounded-full bg-gradient-to-r",
+                                        "bar-grow-x h-full rounded-full bg-gradient-to-r",
                                         meta.bar,
                                       )}
+                                      style={{
+                                        width: `${count > 0 ? Math.max(percent, 4) : 0}%`,
+                                      }}
                                     />
                                   </div>
                                 </li>
@@ -1281,15 +1250,10 @@ export function AdminDashboard({
                                   : 0;
                               if (item.count === 0) return null;
                               return (
-                                <motion.div
+                                <div
                                   key={item.status}
-                                  initial={{ width: 0 }}
-                                  animate={{ width: `${percent}%` }}
-                                  transition={{
-                                    duration: 0.7,
-                                    ease: [0.22, 1, 0.36, 1],
-                                  }}
-                                  className={meta.bar}
+                                  className={cn("bar-grow-x", meta.bar)}
+                                  style={{ width: `${percent}%` }}
                                   title={`${meta.label}: ${item.count}`}
                                 />
                               );
@@ -1435,17 +1399,13 @@ export function AdminDashboard({
                     </div>
                   </div>
                 ) : null}
-              </motion.div>
+              </div>
             )}
 
             {tab === "managers" && (
-              <motion.div
+              <div
                 key="managers"
-                initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-                className="space-y-5"
+                className="animate-fade-up space-y-5"
               >
                 <div className="flex flex-col justify-between gap-4 rounded-3xl border border-border/70 bg-card p-5 shadow-sm sm:flex-row sm:items-center sm:p-6">
                   <div>
@@ -1511,27 +1471,15 @@ export function AdminDashboard({
                     description="Try a different name, email address or store name."
                   />
                 ) : (
-                  <motion.div
-                    layout
-                    className="grid gap-4 md:grid-cols-2"
-                  >
-                    <AnimatePresence initial={false}>
-                      {filteredManagers.map((manager) => {
+                  <div className="grid gap-4 md:grid-cols-2">
+                    {filteredManagers.map((manager) => {
                         const updating = updatingManagerId === manager.id;
                         const isActive = manager.active;
                         return (
-                          <motion.article
+                          <article
                             key={manager.id}
-                            layout
-                            initial={{ opacity: 0, y: 14 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, scale: 0.98 }}
-                            transition={{
-                              duration: 0.3,
-                              ease: [0.22, 1, 0.36, 1],
-                            }}
                             className={cn(
-                              "group relative overflow-hidden rounded-3xl border bg-card p-5 shadow-sm transition-all duration-300 hover:shadow-xl hover:shadow-emerald-950/10 sm:p-6",
+                              "animate-fade-up group relative overflow-hidden rounded-3xl border bg-card p-5 shadow-sm transition-all duration-300 hover:shadow-xl hover:shadow-emerald-950/10 sm:p-6",
                               isActive
                                 ? "border-border/70 hover:border-primary/30"
                                 : "border-rose-200/70 bg-rose-50/20 hover:border-rose-300",
@@ -1601,15 +1549,9 @@ export function AdminDashboard({
                                     : "bg-muted-foreground/30",
                                 )}
                               >
-                                <motion.span
-                                  layout
-                                  transition={{
-                                    type: "spring",
-                                    stiffness: 500,
-                                    damping: 32,
-                                  }}
+                                <span
                                   className={cn(
-                                    "grid size-6 place-items-center rounded-full bg-white shadow-md",
+                                    "grid size-6 place-items-center rounded-full bg-white shadow-md transition-all duration-300",
                                     isActive ? "ml-auto" : "mr-auto",
                                   )}
                                 >
@@ -1625,7 +1567,7 @@ export function AdminDashboard({
                                       )}
                                     />
                                   )}
-                                </motion.span>
+                                </span>
                               </button>
                             </div>
 
@@ -1673,23 +1615,18 @@ export function AdminDashboard({
                                 {isActive ? "Access on" : "Access off"}
                               </span>
                             </div>
-                          </motion.article>
+                          </article>
                         );
                       })}
-                    </AnimatePresence>
-                  </motion.div>
+                  </div>
                 )}
-              </motion.div>
+              </div>
             )}
 
             {tab === "transactions" && (
-              <motion.div
+              <div
                 key="transactions"
-                initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-                className="space-y-5"
+                className="animate-fade-up space-y-5"
               >
                 <div className="flex flex-col justify-between gap-4 rounded-3xl border border-border/70 bg-card p-5 shadow-sm sm:flex-row sm:items-center sm:p-6">
                   <div>
@@ -1819,17 +1756,15 @@ export function AdminDashboard({
                             </tr>
                           </thead>
                           <tbody>
-                            <AnimatePresence initial={false}>
                               {txData.transactions.map((transaction, index) => (
-                                <motion.tr
+                                <tr
                                   key={transaction.id}
-                                  initial={{ opacity: 0, y: 8 }}
-                                  animate={{ opacity: 1, y: 0 }}
-                                  transition={{
-                                    duration: 0.25,
-                                    delay: Math.min(index * 0.025, 0.2),
+                                  className="animate-fade-up border-b border-border/50 transition-colors last:border-b-0 hover:bg-secondary/40"
+                                  style={{
+                                    animationDelay: `${Math.round(
+                                      Math.min(index * 0.025, 0.2) * 1000,
+                                    )}ms`,
                                   }}
-                                  className="border-b border-border/50 transition-colors last:border-b-0 hover:bg-secondary/40"
                                 >
                                   <td className="px-5 py-4">
                                     <div className="flex items-center gap-2">
@@ -1892,9 +1827,8 @@ export function AdminDashboard({
                                   <td className="whitespace-nowrap px-5 py-4 text-xs font-medium text-muted-foreground">
                                     {formatDateTime(transaction.createdAt)}
                                   </td>
-                                </motion.tr>
+                                </tr>
                               ))}
-                            </AnimatePresence>
                           </tbody>
                         </table>
                       </div>
@@ -1944,16 +1878,13 @@ export function AdminDashboard({
                     </div>
                   </div>
                 ) : null}
-              </motion.div>
+              </div>
             )}
 
             {tab === "profile" && (
-              <motion.div
+              <div
                 key="profile"
-                initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                className="animate-fade-up"
               >
                 {profileLoading && !profile ? (
                   <ProfileSkeleton />
@@ -1965,12 +1896,7 @@ export function AdminDashboard({
                 ) : profile ? (
                   <div className="grid gap-5 lg:grid-cols-[1fr_1.4fr]">
                     {/* Profile preview */}
-                    <motion.div
-                      initial={{ opacity: 0, y: 14 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-                      className="relative overflow-hidden rounded-3xl border border-border/70 bg-card shadow-sm"
-                    >
+                    <div className="animate-fade-up relative overflow-hidden rounded-3xl border border-border/70 bg-card shadow-sm">
                       <div className="relative h-36 bg-gradient-to-br from-slate-950 via-emerald-900 to-green-800">
                         <div
                           aria-hidden
@@ -2042,18 +1968,12 @@ export function AdminDashboard({
                           </p>
                         </div>
                       </div>
-                    </motion.div>
+                    </div>
 
                     {/* Edit form */}
-                    <motion.div
-                      initial={{ opacity: 0, y: 14 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{
-                        duration: 0.4,
-                        delay: 0.06,
-                        ease: [0.22, 1, 0.36, 1],
-                      }}
-                      className="rounded-3xl border border-border/70 bg-card p-5 shadow-sm sm:p-6"
+                    <div
+                      className="animate-fade-up rounded-3xl border border-border/70 bg-card p-5 shadow-sm sm:p-6"
+                      style={{ animationDelay: "60ms" }}
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div>
@@ -2209,17 +2129,10 @@ export function AdminDashboard({
                             <RotateCcw className="size-3.5" />
                             Reset changes
                           </button>
-                          <motion.button
+                          <button
                             type="submit"
                             disabled={profileSaving}
-                            whileHover={{ scale: 1.02 }}
-                            whileTap={{ scale: 0.98 }}
-                            transition={{
-                              type: "spring",
-                              stiffness: 420,
-                              damping: 26,
-                            }}
-                            className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-brand-deep to-emerald-800 px-6 text-xs font-bold text-white shadow-lg shadow-emerald-950/15 transition-colors hover:from-primary hover:to-emerald-600 disabled:cursor-not-allowed disabled:opacity-70"
+                            className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-brand-deep to-emerald-800 px-6 text-xs font-bold text-white shadow-lg shadow-emerald-950/15 transition-all hover:-translate-y-0.5 hover:from-primary hover:to-emerald-600 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
                           >
                             {profileSaving ? (
                               <>
@@ -2232,15 +2145,14 @@ export function AdminDashboard({
                                 Save changes
                               </>
                             )}
-                          </motion.button>
+                          </button>
                         </div>
                       </form>
-                    </motion.div>
+                    </div>
                   </div>
                 ) : null}
-              </motion.div>
+              </div>
             )}
-          </AnimatePresence>
         </div>
       </div>
     </div>

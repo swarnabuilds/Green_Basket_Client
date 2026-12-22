@@ -2,7 +2,6 @@
 
 import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowRight,
   CalendarDays,
@@ -198,13 +197,7 @@ function CustomerOrderCard({
   const cancellable = CANCELLABLE_STATUSES.includes(order.status);
 
   return (
-    <motion.article
-      layout
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-      className="rounded-3xl border border-border/70 bg-card p-4 shadow-sm sm:p-5"
-    >
+    <article className="animate-fade-up rounded-3xl border border-border/70 bg-card p-4 shadow-sm sm:p-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -329,7 +322,7 @@ function CustomerOrderCard({
           </span>
         )}
       </div>
-    </motion.article>
+    </article>
   );
 }
 
@@ -561,19 +554,11 @@ export function CustomerDashboard({
             tabs={tabs}
             active={tab}
             onChange={setTab}
-            layoutId="customer-tab-indicator"
           />
         </div>
 
         <div className="mt-6">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={tab}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            >
+          <div key={tab} className="animate-fade-up">
               {/* ------------------------------ Overview ------------------------------ */}
               {tab === "overview" &&
                 (overviewQuery.loading && !overview ? (
@@ -898,8 +883,7 @@ export function CustomerDashboard({
                     }}
                   />
                 ) : null)}
-            </motion.div>
-          </AnimatePresence>
+          </div>
         </div>
       </div>
 

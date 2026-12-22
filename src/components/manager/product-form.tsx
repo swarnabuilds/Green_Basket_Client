@@ -1,7 +1,6 @@
 "use client";
 
 import { useId, useState, type ReactNode } from "react";
-import { motion } from "motion/react";
 import {
   Boxes,
   Check,
@@ -727,12 +726,7 @@ export function ProductForm({
           </div>
 
           {effectivePreview !== null && (
-            <motion.div
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.25 }}
-              className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-emerald-950 to-green-900 px-4 py-3.5 text-white shadow-lg shadow-emerald-950/15"
-            >
+            <div className="animate-fade-up relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-emerald-950 to-green-900 px-4 py-3.5 text-white shadow-lg shadow-emerald-950/15">
               <div
                 aria-hidden
                 className="bg-dot-pattern pointer-events-none absolute inset-0 opacity-20"
@@ -765,7 +759,7 @@ export function ProductForm({
                   </span>
                 )}
               </div>
-            </motion.div>
+            </div>
           )}
         </div>
       </FormSection>

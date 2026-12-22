@@ -3,7 +3,6 @@
 import { Suspense, useCallback, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { motion } from "motion/react";
 import {
   CheckCircle2,
   CircleAlert,
@@ -246,12 +245,7 @@ function DemoPayment({ orderId }: { orderId: string }) {
   return (
     <CheckoutBackdrop>
       <div className="mx-auto max-w-5xl">
-        <motion.div
-          initial={{ opacity: 0, y: 18 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-          className="grid gap-5 lg:grid-cols-[1.15fr_1fr] lg:items-start"
-        >
+        <div className="animate-fade-up grid gap-5 lg:grid-cols-[1.15fr_1fr] lg:items-start">
           {/* Payment panel */}
           <section className="relative overflow-hidden rounded-[2.25rem] border border-border/70 bg-card p-5 shadow-xl shadow-emerald-950/5 sm:p-8">
             <div
@@ -495,7 +489,7 @@ function DemoPayment({ orderId }: { orderId: string }) {
               Back to cart
             </Link>
           </aside>
-        </motion.div>
+        </div>
       </div>
     </CheckoutBackdrop>
   );

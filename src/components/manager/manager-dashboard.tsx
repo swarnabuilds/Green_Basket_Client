@@ -2,7 +2,6 @@
 
 import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowRight,
   CalendarDays,
@@ -316,13 +315,7 @@ function StoreProductCard({
   const discounted = effectivePrice < product.price;
 
   return (
-    <motion.article
-      layout
-      initial={{ opacity: 0, y: 14 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-      className="group flex h-full flex-col overflow-hidden rounded-3xl border border-border/70 bg-card p-3 shadow-sm transition-shadow hover:border-primary/25 hover:shadow-xl hover:shadow-emerald-950/10"
-    >
+    <article className="animate-fade-up group flex h-full flex-col overflow-hidden rounded-3xl border border-border/70 bg-card p-3 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-primary/25 hover:shadow-xl hover:shadow-emerald-950/10">
       <div className="relative overflow-hidden rounded-2xl">
         <ProductThumb
           image={product.image}
@@ -388,7 +381,7 @@ function StoreProductCard({
           </button>
         </div>
       </div>
-    </motion.article>
+    </article>
   );
 }
 
@@ -402,13 +395,7 @@ function ManagerOrderCard({
   onStatusChange: (status: OrderStatus) => void;
 }) {
   return (
-    <motion.article
-      layout
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-      className="rounded-3xl border border-border/70 bg-card p-4 shadow-sm sm:p-5"
-    >
+    <article className="animate-fade-up rounded-3xl border border-border/70 bg-card p-4 shadow-sm sm:p-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -545,7 +532,7 @@ function ManagerOrderCard({
           </div>
         </div>
       </div>
-    </motion.article>
+    </article>
   );
 }
 
@@ -916,19 +903,11 @@ export function ManagerDashboard({
             tabs={tabs}
             active={tab}
             onChange={setTab}
-            layoutId="manager-tab-indicator"
           />
         </div>
 
         <div className="mt-6">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={tab}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            >
+          <div key={tab} className="animate-fade-up">
               {/* ------------------------------ Overview ------------------------------ */}
               {tab === "overview" &&
                 (overviewQuery.loading && !overview ? (
@@ -1326,8 +1305,7 @@ export function ManagerDashboard({
                     }}
                   />
                 ) : null)}
-            </motion.div>
-          </AnimatePresence>
+          </div>
         </div>
       </div>
 

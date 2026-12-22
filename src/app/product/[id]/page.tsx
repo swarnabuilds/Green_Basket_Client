@@ -9,7 +9,6 @@ import {
 } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { motion } from "motion/react";
 import {
   ArrowRight,
   BadgeCheck,
@@ -450,12 +449,7 @@ function ProductDetailContent({
 
       <div className="mt-5 grid gap-6 lg:grid-cols-[1.02fr_0.98fr] lg:items-start">
         {/* --------------------------- Visual stage --------------------------- */}
-        <motion.section
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-          className="relative overflow-hidden rounded-[2.5rem] border border-border/70 bg-card p-3 shadow-xl shadow-emerald-950/5 sm:p-4 lg:sticky lg:top-24"
-        >
+        <section className="animate-fade-up relative overflow-hidden rounded-[2.5rem] border border-border/70 bg-card p-3 shadow-xl shadow-emerald-950/5 sm:p-4 lg:sticky lg:top-24">
           <div
             className={cn(
               "relative flex aspect-[5/4] items-center justify-center overflow-hidden rounded-[2rem] bg-gradient-to-br",
@@ -542,14 +536,12 @@ function ProductDetailContent({
               </div>
             ))}
           </div>
-        </motion.section>
+        </section>
 
         {/* ---------------------------- Buy panel ----------------------------- */}
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
-          className="space-y-5"
+        <div
+          className="animate-fade-up space-y-5"
+          style={{ animationDelay: "60ms" }}
         >
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -723,8 +715,12 @@ function ProductDetailContent({
           </div>
 
           {/* Add to cart */}
-          <div className="rounded-[2rem] border border-border/70 bg-card p-4 shadow-lg shadow-emerald-950/5 sm:p-5">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="relative overflow-hidden rounded-[2rem] border border-primary/20 bg-gradient-to-br from-card via-card to-secondary/60 p-4 shadow-lg shadow-emerald-950/5 sm:p-5">
+            <div
+              aria-hidden
+              className="pointer-events-none absolute -right-16 -top-16 size-40 rounded-full bg-lime-300/25 blur-3xl"
+            />
+            <div className="relative flex flex-col gap-3 sm:flex-row sm:items-center">
               <div className="flex h-13 items-center justify-between gap-1 rounded-full border border-border bg-background p-1.5 sm:w-40">
                 <button
                   type="button"
@@ -753,20 +749,17 @@ function ProductDetailContent({
                 </button>
               </div>
 
-              <motion.button
+              <button
                 type="button"
                 onClick={handleAddToCart}
                 disabled={outOfStock}
-                whileHover={outOfStock ? undefined : { scale: 1.015 }}
-                whileTap={outOfStock ? undefined : { scale: 0.98 }}
-                transition={{ type: "spring", stiffness: 420, damping: 26 }}
                 className={cn(
-                  "inline-flex h-13 flex-1 items-center justify-center gap-2 rounded-full px-6 text-sm font-extrabold text-white shadow-lg transition-colors",
+                  "btn-add-cart inline-flex h-13 flex-1 items-center justify-center gap-2 rounded-full px-6 text-sm font-extrabold text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/25",
                   outOfStock
                     ? "cursor-not-allowed bg-muted text-muted-foreground shadow-none"
                     : added
-                      ? "bg-primary shadow-emerald-950/20"
-                      : "bg-brand-deep shadow-emerald-950/20 hover:bg-primary",
+                      ? "is-added shadow-lg shadow-emerald-950/20"
+                      : "shadow-lg shadow-emerald-950/20",
                 )}
               >
                 {outOfStock ? (
@@ -776,7 +769,9 @@ function ProductDetailContent({
                   </>
                 ) : added ? (
                   <>
-                    <Check className="size-4" />
+                    <span className="added-check grid size-5 place-items-center rounded-full bg-white/25">
+                      <Check className="size-3.5" />
+                    </span>
                     Added to Cart
                   </>
                 ) : (
@@ -788,7 +783,7 @@ function ProductDetailContent({
                     </span>
                   </>
                 )}
-              </motion.button>
+              </button>
 
               <Link
                 href="/cart"
@@ -828,7 +823,7 @@ function ProductDetailContent({
               </span>
             </p>
           </div>
-        </motion.div>
+        </div>
       </div>
 
       {/* --------------------- Product info + store card --------------------- */}

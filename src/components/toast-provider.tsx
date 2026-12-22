@@ -8,7 +8,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { AnimatePresence, motion } from "motion/react";
 import { CheckCircle2, CircleAlert, Info, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -84,52 +83,45 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         aria-atomic="true"
         className="pointer-events-none fixed inset-x-0 bottom-0 z-[100] flex flex-col items-center gap-2.5 p-4 sm:inset-x-auto sm:right-0 sm:items-end"
       >
-        <AnimatePresence initial={false}>
-          {toasts.map((item) => {
-            const variant = item.variant ?? "info";
-            const styles = variantStyles[variant];
-            return (
-              <motion.div
-                key={item.id}
-                layout
-                initial={{ opacity: 0, y: 18, scale: 0.96 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, x: 24, scale: 0.96 }}
-                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                role={variant === "error" ? "alert" : "status"}
+        {toasts.map((item) => {
+          const variant = item.variant ?? "info";
+          const styles = variantStyles[variant];
+          return (
+            <div
+              key={item.id}
+              role={variant === "error" ? "alert" : "status"}
+              className={cn(
+                "animate-toast-in pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-2xl border p-4 shadow-2xl shadow-emerald-950/10 backdrop-blur",
+                styles.wrap,
+              )}
+            >
+              <span
                 className={cn(
-                  "pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-2xl border p-4 shadow-2xl shadow-emerald-950/10 backdrop-blur",
-                  styles.wrap,
+                  "grid size-9 shrink-0 place-items-center rounded-xl",
+                  styles.icon,
                 )}
               >
-                <span
-                  className={cn(
-                    "grid size-9 shrink-0 place-items-center rounded-xl",
-                    styles.icon,
-                  )}
-                >
-                  <styles.Icon className="size-[18px]" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-bold text-brand-deep">{item.title}</p>
-                  {item.description && (
-                    <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                      {item.description}
-                    </p>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => dismiss(item.id)}
-                  aria-label="Dismiss notification"
-                  className="grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                >
-                  <X className="size-3.5" />
-                </button>
-              </motion.div>
-            );
-          })}
-        </AnimatePresence>
+                <styles.Icon className="size-[18px]" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-bold text-brand-deep">{item.title}</p>
+                {item.description && (
+                  <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                    {item.description}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => dismiss(item.id)}
+                aria-label="Dismiss notification"
+                className="grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+              >
+                <X className="size-3.5" />
+              </button>
+            </div>
+          );
+        })}
       </div>
     </ToastContext.Provider>
   );

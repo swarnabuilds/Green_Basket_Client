@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { motion } from "motion/react";
 import {
   BadgePercent,
   Check,
@@ -100,11 +99,9 @@ export function ProductCard({
   };
 
   return (
-    <motion.article
-      whileHover={{ y: -6 }}
-      transition={{ type: "spring", stiffness: 320, damping: 24 }}
+    <article
       className={cn(
-        "group relative flex h-full flex-col overflow-hidden rounded-3xl border border-border/70 bg-card p-3 shadow-sm transition-shadow duration-300 hover:border-primary/30 hover:shadow-xl hover:shadow-emerald-950/10",
+        "group relative flex h-full flex-col overflow-hidden rounded-3xl border border-border/70 bg-card p-3 shadow-sm transition-all duration-300 hover:-translate-y-1.5 hover:border-primary/30 hover:shadow-xl hover:shadow-emerald-950/10",
         className,
       )}
     >
@@ -173,12 +170,9 @@ export function ProductCard({
         </div>
 
         {/* Favorite */}
-        <motion.button
+        <button
           type="button"
           onClick={() => setSaved((value) => !value)}
-          whileHover={{ scale: 1.12 }}
-          whileTap={{ scale: 0.9 }}
-          transition={{ type: "spring", stiffness: 420, damping: 22 }}
           aria-label={
             saved
               ? `Remove ${product.name} from favorites`
@@ -186,14 +180,14 @@ export function ProductCard({
           }
           aria-pressed={saved}
           className={cn(
-            "absolute right-3 top-3 z-10 grid size-8 place-items-center rounded-full bg-white/85 shadow-sm backdrop-blur transition-colors",
+            "absolute right-3 top-3 z-10 grid size-8 place-items-center rounded-full bg-white/85 shadow-sm backdrop-blur transition-all duration-200 hover:scale-110 active:scale-90",
             saved
               ? "text-rose-500"
               : "text-muted-foreground hover:text-rose-500",
           )}
         >
           <Heart className={cn("size-4", saved && "fill-current")} />
-        </motion.button>
+        </button>
 
         {/* Store ribbon */}
         {product.storeName && (
@@ -290,27 +284,26 @@ export function ProductCard({
             View Details
           </Link>
 
-          <motion.button
+          <button
             type="button"
             onClick={handleAdd}
             disabled={outOfStock}
-            whileHover={outOfStock ? undefined : { scale: 1.03 }}
-            whileTap={outOfStock ? undefined : { scale: 0.96 }}
-            transition={{ type: "spring", stiffness: 420, damping: 24 }}
             className={cn(
-              "inline-flex h-10 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-extrabold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20",
+              "btn-add-cart inline-flex h-10 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-extrabold focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20",
               outOfStock
                 ? "cursor-not-allowed bg-muted text-muted-foreground"
                 : added
-                  ? "bg-primary text-white shadow-md shadow-emerald-950/15"
-                  : "bg-brand-deep text-white hover:bg-primary hover:shadow-lg hover:shadow-primary/25",
+                  ? "is-added text-white"
+                  : "text-white",
             )}
           >
             {outOfStock ? (
               "Sold Out"
             ) : added ? (
               <>
-                <Check className="size-4" />
+                <span className="added-check grid size-4 place-items-center rounded-full bg-white/25">
+                  <Check className="size-3" />
+                </span>
                 Added
               </>
             ) : (
@@ -319,9 +312,9 @@ export function ProductCard({
                 Add to Cart
               </>
             )}
-          </motion.button>
+          </button>
         </div>
       </div>
-    </motion.article>
+    </article>
   );
 }

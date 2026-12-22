@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion } from "motion/react";
 import {
   ArrowRight,
   Check,
@@ -194,13 +193,10 @@ export default function ResetPasswordPage() {
           </div>
         </div>
 
-        <motion.button
+        <button
           type="submit"
           disabled={loading}
-          whileHover={{ scale: 1.01 }}
-          whileTap={{ scale: 0.985 }}
-          transition={{ type: "spring", stiffness: 420, damping: 26 }}
-          className="group inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-deep text-sm font-bold text-white shadow-lg shadow-emerald-950/15 transition-colors hover:bg-primary disabled:cursor-not-allowed disabled:opacity-70"
+          className="group inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-deep text-sm font-bold text-white shadow-lg shadow-emerald-950/15 transition-all hover:-translate-y-0.5 hover:bg-primary active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-70"
         >
           {loading ? (
             <>
@@ -213,7 +209,7 @@ export default function ResetPasswordPage() {
               <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
             </>
           )}
-        </motion.button>
+        </button>
       </form>
     </AuthShell>
   );

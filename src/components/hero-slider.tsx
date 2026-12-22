@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { motion } from "motion/react";
 import {
   ArrowRight,
   ChevronLeft,
@@ -163,12 +162,7 @@ export function HeroSlider() {
         />
 
         <div className="relative grid items-center gap-10 lg:grid-cols-[1.05fr_1fr] lg:gap-12">
-          <motion.div
-            key={`copy-${active}`}
-            initial={{ opacity: 0, y: 24 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-          >
+          <div key={`copy-${active}`} className="animate-fade-up">
             <span
               className={cn(
                 "inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-bold backdrop-blur",
@@ -223,15 +217,12 @@ export function HeroSlider() {
                 <span>60-min delivery</span>
               </div>
             </div>
-          </motion.div>
+          </div>
 
           {/* Slide visual */}
-          <motion.div
+          <div
             key={`visual-${active}`}
-            initial={{ opacity: 0, y: 24, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1], delay: 0.08 }}
-            className="relative mx-auto w-full max-w-md"
+            className="animate-hero-visual relative mx-auto w-full max-w-md"
           >
             <div className="relative rounded-[2.25rem] border border-white/80 bg-white/75 p-3.5 shadow-[0_28px_70px_-24px_rgba(6,78,59,0.4)] backdrop-blur-xl sm:p-4">
               <div
@@ -260,19 +251,13 @@ export function HeroSlider() {
 
                 <div className="relative mt-5 grid grid-cols-2 gap-2.5">
                   {slide.items.map((item, index) => (
-                    <motion.div
+                    <div
                       key={item.name}
-                      initial={{ opacity: 0, y: 12 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{
-                        duration: 0.4,
-                        delay: 0.18 + index * 0.07,
-                        ease: [0.22, 1, 0.36, 1],
-                      }}
                       className={cn(
-                        "flex items-center gap-2.5 rounded-2xl bg-gradient-to-br p-2.5 shadow-lg shadow-emerald-950/10",
+                        "animate-fade-up flex items-center gap-2.5 rounded-2xl bg-gradient-to-br p-2.5 shadow-lg shadow-emerald-950/10",
                         item.tile,
                       )}
+                      style={{ animationDelay: `${180 + index * 70}ms` }}
                     >
                       <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/80 text-xl shadow-sm sm:size-11 sm:text-2xl">
                         {item.emoji}
@@ -285,7 +270,7 @@ export function HeroSlider() {
                           {item.price}
                         </p>
                       </div>
-                    </motion.div>
+                    </div>
                   ))}
                 </div>
 
@@ -313,7 +298,7 @@ export function HeroSlider() {
                 </div>
               </div>
             </div>
-          </motion.div>
+          </div>
         </div>
 
         {/* Controls */}
