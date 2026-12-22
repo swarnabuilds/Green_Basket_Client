@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ChevronDown,
@@ -12,10 +12,11 @@ import {
   X,
 } from "lucide-react";
 import { ProductCard } from "@/components/product-card";
-import { categories, products } from "@/lib/products";
+import { getProducts } from "@/lib/product-api";
+import { categories, products, type Product } from "@/lib/products";
 import { cn } from "@/lib/utils";
 
-const categoryFilters = ["All", ...categories.map((category) => category.name)];
+const SAMPLE_PRODUCTS = products;
 
 const sortLabels: Record<string, string> = {
   featured: "Featured picks",
@@ -24,29 +25,84 @@ const sortLabels: Record<string, string> = {
   rating: "Top rated",
 };
 
+function effectivePrice(product: Product) {
+  if (product.effectivePrice !== undefined) return product.effectivePrice;
+  if (
+    product.discountedPrice !== null &&
+    product.discountedPrice !== undefined &&
+    product.discountedPrice > 0 &&
+    product.discountedPrice < product.price
+  ) {
+    return product.discountedPrice;
+  }
+  return product.price;
+}
+
 export default function ShopPage() {
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("featured");
+  const [catalog, setCatalog] = useState<Product[]>(SAMPLE_PRODUCTS);
+  const [source, setSource] = useState<"loading" | "live" | "sample">("loading");
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let cancelled = false;
+
+    getProducts(controller.signal)
+      .then((list) => {
+        if (cancelled) return;
+        setCatalog(list);
+        setSource("live");
+        setLoadError(null);
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        if (error instanceof DOMException && error.name === "AbortError") return;
+        setSource("sample");
+        setLoadError(
+          "We could not reach the live store catalogue, so sample products are shown for now.",
+        );
+      });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, []);
+
+  const categoryFilters = useMemo(
+    () =>
+      Array.from(
+        new Set([
+          "All",
+          ...categories.map((category) => category.name),
+          ...catalog.map((product) => product.category),
+        ]),
+      ),
+    [catalog],
+  );
 
   const normalizedQuery = query.trim().toLowerCase();
 
-  const filtered = products.filter((product) => {
+  const filtered = catalog.filter((product) => {
     const matchesCategory =
       selectedCategory === "All" || product.category === selectedCategory;
     const matchesQuery =
       normalizedQuery.length === 0 ||
       product.name.toLowerCase().includes(normalizedQuery) ||
       product.category.toLowerCase().includes(normalizedQuery) ||
-      product.description.toLowerCase().includes(normalizedQuery);
+      product.description.toLowerCase().includes(normalizedQuery) ||
+      (product.storeName ?? "").toLowerCase().includes(normalizedQuery);
     return matchesCategory && matchesQuery;
   });
 
   const sorted = [...filtered].sort((a, b) => {
-    if (sort === "price-low") return a.price - b.price;
-    if (sort === "price-high") return b.price - a.price;
+    if (sort === "price-low") return effectivePrice(a) - effectivePrice(b);
+    if (sort === "price-high") return effectivePrice(b) - effectivePrice(a);
     if (sort === "rating") return b.rating - a.rating;
-    return products.indexOf(a) - products.indexOf(b);
+    return 0;
   });
 
   const hasFilters = selectedCategory !== "All" || normalizedQuery.length > 0;
@@ -205,18 +261,57 @@ export default function ShopPage() {
               </>
             )}
           </p>
-          {normalizedQuery.length > 0 && (
-            <p className="text-xs font-medium text-muted-foreground">
-              Search: &ldquo;{query.trim()}&rdquo;
-            </p>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {normalizedQuery.length > 0 && (
+              <p className="text-xs font-medium text-muted-foreground">
+                Search: &ldquo;{query.trim()}&rdquo;
+              </p>
+            )}
+            {source === "live" && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
+                <span className="size-1.5 rounded-full bg-emerald-500" />
+                Live store inventory
+              </span>
+            )}
+            {source === "loading" && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 px-2.5 py-1 text-[11px] font-bold text-amber-700">
+                <span className="size-1.5 animate-pulse rounded-full bg-amber-500" />
+                Loading live inventory…
+              </span>
+            )}
+            {source === "sample" && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 px-2.5 py-1 text-[11px] font-bold text-amber-700">
+                <span className="size-1.5 rounded-full bg-amber-500" />
+                Sample catalogue
+              </span>
+            )}
+          </div>
         </div>
+
+        {loadError && (
+          <p className="mt-2 text-xs font-medium text-muted-foreground">
+            {loadError}
+          </p>
+        )}
 
         {sorted.length > 0 ? (
           <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {sorted.map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}
+          </div>
+        ) : catalog.length === 0 ? (
+          <div className="mt-6 flex flex-col items-center justify-center rounded-[2.5rem] border border-dashed border-border bg-card/70 px-6 py-16 text-center">
+            <span className="grid size-20 place-items-center rounded-3xl bg-gradient-to-br from-secondary to-accent text-4xl">
+              🧺
+            </span>
+            <h2 className="mt-5 text-xl font-extrabold text-brand-deep">
+              The shelves are being stocked
+            </h2>
+            <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
+              No products are listed right now. Check back soon — fresh picks
+              are on their way from our stores.
+            </p>
           </div>
         ) : (
           <div className="mt-6 flex flex-col items-center justify-center rounded-[2.5rem] border border-dashed border-border bg-card/70 px-6 py-16 text-center">

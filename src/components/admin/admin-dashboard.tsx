@@ -82,7 +82,10 @@ const PAYMENT_STATUSES: PaymentStatus[] = [
 
 const ORDER_STATUSES: OrderStatus[] = [
   "pending",
+  "confirmed",
   "processing",
+  "ready_for_delivery",
+  "out_for_delivery",
   "shipped",
   "delivered",
   "cancelled",
@@ -99,7 +102,7 @@ const paymentMeta: Record<
     bar: "bg-gradient-to-r from-emerald-500 to-lime-400",
   },
   pending: {
-    label: "Pending",
+    label: "Unpaid",
     badge: "bg-amber-500/15 text-amber-700 ring-1 ring-inset ring-amber-500/20",
     dot: "bg-amber-500",
     bar: "bg-gradient-to-r from-amber-400 to-yellow-400",
@@ -128,11 +131,29 @@ const orderMeta: Record<
     dot: "bg-amber-500",
     bar: "from-amber-400 to-yellow-400",
   },
+  confirmed: {
+    label: "Confirmed",
+    badge: "bg-teal-500/15 text-teal-700",
+    dot: "bg-teal-500",
+    bar: "from-teal-400 to-emerald-400",
+  },
   processing: {
     label: "Processing",
     badge: "bg-sky-500/15 text-sky-700",
     dot: "bg-sky-500",
     bar: "from-sky-400 to-cyan-400",
+  },
+  ready_for_delivery: {
+    label: "Ready for Delivery",
+    badge: "bg-violet-500/15 text-violet-700",
+    dot: "bg-violet-500",
+    bar: "from-violet-400 to-purple-400",
+  },
+  out_for_delivery: {
+    label: "Out for Delivery",
+    badge: "bg-indigo-500/15 text-indigo-700",
+    dot: "bg-indigo-500",
+    bar: "from-indigo-400 to-blue-400",
   },
   shipped: {
     label: "Shipped",

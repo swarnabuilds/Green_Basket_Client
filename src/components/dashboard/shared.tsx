@@ -19,6 +19,8 @@ import {
 } from "@/lib/order-types";
 import { cn } from "@/lib/utils";
 
+export { formatPrice } from "@/lib/format";
+
 /* -------------------------------------------------------------------------- */
 /*  Formatting helpers                                                        */
 /* -------------------------------------------------------------------------- */

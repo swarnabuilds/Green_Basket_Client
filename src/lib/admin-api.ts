@@ -4,7 +4,10 @@ export const API_BASE_URL = (
 
 export type OrderStatus =
   | "pending"
+  | "confirmed"
   | "processing"
+  | "ready_for_delivery"
+  | "out_for_delivery"
   | "shipped"
   | "delivered"
   | "cancelled";

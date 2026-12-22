@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { motion } from "motion/react";
-import { Check, Heart, Plus, Star } from "lucide-react";
+import { Check, Heart, Plus, Star, Store } from "lucide-react";
 import { addToCart } from "@/lib/cart-store";
 import { formatPrice } from "@/lib/format";
 import type { Product } from "@/lib/products";
@@ -17,9 +17,29 @@ export function ProductCard({
 }) {
   const [added, setAdded] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const timerRef = useRef<number | null>(null);
 
+  const showImage = Boolean(product.image) && failedSrc !== product.image;
+
+  const originalPrice = product.price;
+  const unitPrice =
+    product.effectivePrice ??
+    (product.discountedPrice !== null &&
+    product.discountedPrice !== undefined &&
+    product.discountedPrice > 0 &&
+    product.discountedPrice < product.price
+      ? product.discountedPrice
+      : product.price);
+  const discounted = unitPrice < originalPrice;
+
+  const stock = product.stock;
+  const outOfStock = stock !== undefined && stock <= 0;
+  const lowStock =
+    stock !== undefined && stock > 0 && stock <= 5 ? stock : null;
+
   const handleAdd = () => {
+    if (outOfStock) return;
     addToCart(product.id);
     setAdded(true);
 
@@ -42,13 +62,34 @@ export function ProductCard({
           product.tint,
         )}
       >
-        <span className="text-6xl drop-shadow-sm transition-transform duration-500 ease-out group-hover:-rotate-3 group-hover:scale-110 sm:text-7xl">
-          {product.emoji}
-        </span>
+        {showImage ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            key={product.image ?? "product-image"}
+            src={product.image ?? undefined}
+            alt={product.name}
+            onError={() => setFailedSrc(product.image ?? null)}
+            className={cn(
+              "absolute inset-0 size-full object-cover transition-transform duration-500 ease-out group-hover:scale-105",
+              outOfStock && "opacity-60 grayscale",
+            )}
+          />
+        ) : (
+          <span className="text-6xl drop-shadow-sm transition-transform duration-500 ease-out group-hover:-rotate-3 group-hover:scale-110 sm:text-7xl">
+            {product.emoji}
+          </span>
+        )}
 
-        {product.badge && (
-          <span className="absolute left-3 top-3 rounded-full bg-white/85 px-2.5 py-1 text-[11px] font-bold text-brand-deep shadow-sm backdrop-blur">
-            {product.badge}
+        {(outOfStock || product.badge) && (
+          <span
+            className={cn(
+              "absolute left-3 top-3 rounded-full px-2.5 py-1 text-[11px] font-bold shadow-sm backdrop-blur",
+              outOfStock
+                ? "bg-rose-600/90 text-white"
+                : "bg-white/85 text-brand-deep",
+            )}
+          >
+            {outOfStock ? "Out of stock" : product.badge}
           </span>
         )}
 
@@ -76,9 +117,16 @@ export function ProductCard({
           </p>
           <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-foreground/80">
             <Star className="size-3.5 fill-amber-400 text-amber-400" />
-            {product.rating.toFixed(1)}
+            {product.rating > 0 ? product.rating.toFixed(1) : "New"}
           </span>
         </div>
+
+        {product.storeName && (
+          <p className="mt-1.5 flex items-center gap-1 truncate text-[11px] font-semibold text-primary">
+            <Store className="size-3 shrink-0" />
+            <span className="truncate">{product.storeName}</span>
+          </p>
+        )}
 
         <h3 className="mt-1.5 text-base font-bold tracking-tight text-brand-deep">
           {product.name}
@@ -89,28 +137,46 @@ export function ProductCard({
 
         <div className="mt-4 flex items-end justify-between gap-3 pt-1">
           <div>
-            <p className="text-lg font-extrabold tracking-tight text-brand-deep">
-              {formatPrice(product.price)}
-            </p>
+            <div className="flex flex-wrap items-baseline gap-x-1.5">
+              <p className="text-lg font-extrabold tracking-tight text-brand-deep">
+                {formatPrice(unitPrice)}
+              </p>
+              {discounted && (
+                <span className="text-xs font-semibold text-muted-foreground line-through">
+                  {formatPrice(originalPrice)}
+                </span>
+              )}
+            </div>
             <p className="text-[11px] font-medium text-muted-foreground">
               per {product.unit}
+              {lowStock !== null && (
+                <span className="font-bold text-amber-600">
+                  {" "}
+                  · Only {lowStock} left
+                </span>
+              )}
             </p>
           </div>
 
           <motion.button
             type="button"
             onClick={handleAdd}
-            whileHover={{ scale: 1.04 }}
-            whileTap={{ scale: 0.95 }}
+            disabled={outOfStock}
+            whileHover={outOfStock ? undefined : { scale: 1.04 }}
+            whileTap={outOfStock ? undefined : { scale: 0.95 }}
             transition={{ type: "spring", stiffness: 420, damping: 24 }}
             className={cn(
-              "inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-sm font-bold transition-colors active:scale-95",
-              added
-                ? "bg-primary text-white"
-                : "bg-brand-deep text-white hover:bg-primary hover:shadow-lg hover:shadow-primary/25",
+              "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-bold transition-colors active:scale-95",
+              outOfStock
+                ? "cursor-not-allowed bg-muted text-muted-foreground"
+                : added
+                  ? "bg-primary text-white"
+                  : "bg-brand-deep text-white hover:bg-primary hover:shadow-lg hover:shadow-primary/25",
             )}
           >
-            {added ? (
+            {outOfStock ? (
+              "Sold out"
+            ) : added ? (
               <>
                 <Check className="size-4" />
                 Added

@@ -66,6 +66,7 @@ import {
   getManagerStore,
   updateManagerOrderStatus,
   updateManagerProduct,
+  updateManagerProfile,
   type ProductInput,
 } from "@/lib/manager-api";
 import type { Order, OrderStatus } from "@/lib/order-types";
@@ -657,7 +658,8 @@ export function ManagerDashboard({
     });
   }, [orders, orderFilter, orderSearch]);
 
-  const storeProducts = storeData?.products ?? [];
+  const products = storeData?.products;
+  const storeProducts = useMemo(() => products ?? [], [products]);
   const filteredStoreProducts = useMemo(() => {
     const query = storeSearch.trim().toLowerCase();
     if (!query) return storeProducts;
@@ -738,14 +740,15 @@ export function ManagerDashboard({
       ]
     : [];
 
+  const pendingOrdersCount = overview?.stats.pendingOrders;
   const tabs: DashboardTab<TabId>[] = useMemo(
     () =>
       BASE_TABS.map((item) =>
         item.id === "orders"
-          ? { ...item, badge: overview?.stats.pendingOrders }
+          ? { ...item, badge: pendingOrdersCount }
           : item,
       ),
-    [overview?.stats.pendingOrders],
+    [pendingOrdersCount],
   );
 
   const activeLoading =

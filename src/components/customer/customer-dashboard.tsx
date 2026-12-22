@@ -446,15 +446,16 @@ export function CustomerDashboard({
       ]
     : [];
 
+  const pendingOrdersCount = overview?.stats.pendingOrders;
   const tabs: DashboardTab<TabId>[] = useMemo(
     () =>
       BASE_TABS.map((item) => {
         if (item.id === "cart") return { ...item, badge: cartCount };
         if (item.id === "orders")
-          return { ...item, badge: overview?.stats.pendingOrders };
+          return { ...item, badge: pendingOrdersCount };
         return item;
       }),
-    [cartCount, overview?.stats.pendingOrders],
+    [cartCount, pendingOrdersCount],
   );
 
   const activeLoading =
