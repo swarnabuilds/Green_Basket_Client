@@ -2,43 +2,52 @@ import Link from "next/link";
 import {
   ArrowRight,
   ArrowUpRight,
+  BadgeDollarSign,
   Check,
-  Clock,
   Leaf,
-  ShieldCheck,
   Sprout,
   Truck,
 } from "lucide-react";
 import { AnimatedLink } from "@/components/animated-link";
 import { HeroSlider } from "@/components/hero-slider";
-import { ProductCard } from "@/components/product-card";
+import { HomeProductSections } from "@/components/home/home-products";
 import { Reveal } from "@/components/reveal";
-import { categories, products } from "@/lib/products";
+import { categories } from "@/lib/products";
+import { cn } from "@/lib/utils";
 
 const features = [
   {
-    icon: Clock,
-    title: "60-minute delivery",
-    description:
-      "Lightning-fast routes from our neighborhood hubs straight to your kitchen.",
-  },
-  {
+    number: "01",
     icon: Leaf,
-    title: "Sustainably sourced",
+    tagline: "Peak-season freshness",
+    title: "Fresh and Quality Products",
     description:
-      "Every item is traceable to farms and makers that care for the planet.",
+      "Hand-picked from trusted local farms and makers, then quality checked before a single item reaches your basket.",
+    highlight: "Quality checked at every step",
+    accent: "from-emerald-500 to-lime-400",
+    glow: "bg-lime-300/40",
   },
   {
-    icon: ShieldCheck,
-    title: "Freshness guarantee",
+    number: "02",
+    icon: BadgeDollarSign,
+    tagline: "Honest everyday value",
+    title: "Affordable Prices",
     description:
-      "Not delighted with a pick? We will refund or replace it, no questions asked.",
+      "Fair local prices, real discounts and weekly special offers — so eating well never strains your budget.",
+    highlight: "Real discounts, no gimmicks",
+    accent: "from-amber-500 to-orange-400",
+    glow: "bg-amber-300/40",
   },
   {
-    icon: Sprout,
-    title: "Local first",
+    number: "03",
+    icon: Truck,
+    tagline: "Doorstep in 60 minutes",
+    title: "Fast Home Delivery",
     description:
-      "Over 500 family-run farms and independent food makers in our network.",
+      "Packed fresh and routed fast from neighborhood stores, with live updates from the shelf to your front door.",
+    highlight: "Live updates from shelf to door",
+    accent: "from-sky-500 to-teal-400",
+    glow: "bg-sky-300/40",
   },
 ];
 
@@ -67,8 +76,6 @@ const steps = [
 ];
 
 export default function Home() {
-  const featured = products.slice(0, 8);
-
   return (
     <div>
       {/* Hero slider */}
@@ -121,78 +128,84 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Featured products */}
+      {/* Featured products (live) + Special offers (live discounts) */}
+      <HomeProductSections />
+
+      {/* Why Choose GreenBasket */}
       <section
-        id="featured"
-        className="relative border-y border-border/70 bg-gradient-to-b from-secondary/50 via-background to-background py-16 sm:py-20 lg:py-24"
+        id="why-us"
+        className="relative overflow-hidden py-16 sm:py-20 lg:py-24"
       >
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <Reveal className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
-            <div className="max-w-xl">
-              <span className="text-xs font-bold uppercase tracking-[0.2em] text-primary">
-                Picked this morning
-              </span>
-              <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-brand-deep sm:text-4xl">
-                Today&apos;s freshest picks
-              </h2>
-              <p className="mt-3 text-base leading-relaxed text-muted-foreground">
-                Hand-selected from our local market. Add a few favorites to your
-                basket and we will take care of the rest.
-              </p>
-            </div>
-            <Link
-              href="/shop"
-              className="group inline-flex w-fit items-center gap-2 rounded-full border border-border bg-card px-5 py-2.5 text-sm font-bold text-brand-deep transition-all hover:border-primary/30 hover:bg-secondary"
-            >
-              View all products
-              <ArrowRight className="size-4 text-primary transition-transform group-hover:translate-x-0.5" />
-            </Link>
+        <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
+          <div className="bg-grid-soft absolute inset-0 opacity-50" />
+          <div className="absolute -left-24 top-24 size-72 rounded-full bg-lime-300/25 blur-3xl" />
+          <div className="absolute -right-20 bottom-10 size-80 rounded-full bg-emerald-300/20 blur-3xl" />
+        </div>
+
+        <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <Reveal className="mx-auto max-w-2xl text-center">
+            <span className="text-xs font-bold uppercase tracking-[0.2em] text-primary">
+              The GreenBasket difference
+            </span>
+            <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-brand-deep sm:text-4xl">
+              Why Choose GreenBasket?
+            </h2>
+            <p className="mt-4 text-base leading-relaxed text-muted-foreground">
+              Three simple promises make every basket better — fresher food,
+              fairer prices and doorstep delivery you can count on.
+            </p>
           </Reveal>
 
-          <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {featured.map((product, index) => (
-              <Reveal key={product.id} delay={(index % 4) * 0.06} className="h-full">
-                <ProductCard product={product} className="h-full" />
+          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {features.map((feature, index) => (
+              <Reveal
+                key={feature.title}
+                delay={index * 0.08}
+                className="h-full"
+              >
+                <article className="group relative flex h-full flex-col overflow-hidden rounded-[2rem] border border-border/70 bg-card p-6 shadow-sm transition-all duration-300 hover:-translate-y-1.5 hover:border-primary/30 hover:shadow-xl hover:shadow-emerald-950/10 sm:p-7">
+                  <div
+                    aria-hidden
+                    className={cn(
+                      "pointer-events-none absolute -right-12 -top-14 size-44 rounded-full opacity-60 blur-3xl transition-opacity duration-300 group-hover:opacity-100",
+                      feature.glow,
+                    )}
+                  />
+
+                  <div className="relative flex items-start justify-between gap-3">
+                    <span
+                      className={cn(
+                        "grid size-14 place-items-center rounded-2xl bg-gradient-to-br text-white shadow-lg shadow-emerald-950/10 transition-transform duration-300 group-hover:-rotate-3 group-hover:scale-105",
+                        feature.accent,
+                      )}
+                    >
+                      <feature.icon className="size-6" />
+                    </span>
+                    <span className="font-mono text-4xl font-extrabold tracking-tight text-brand-deep/10 transition-colors group-hover:text-primary/20">
+                      {feature.number}
+                    </span>
+                  </div>
+
+                  <p className="relative mt-6 text-[10px] font-bold uppercase tracking-[0.16em] text-primary">
+                    {feature.tagline}
+                  </p>
+                  <h3 className="relative mt-1.5 text-xl font-extrabold tracking-tight text-brand-deep">
+                    {feature.title}
+                  </h3>
+                  <p className="relative mt-2.5 text-sm leading-relaxed text-muted-foreground">
+                    {feature.description}
+                  </p>
+
+                  <div className="relative mt-auto flex items-center gap-2 border-t border-dashed border-border/70 pt-4 text-[11px] font-bold text-primary">
+                    <span className="grid size-5 shrink-0 place-items-center rounded-full bg-primary/10">
+                      <Check className="size-3" />
+                    </span>
+                    {feature.highlight}
+                  </div>
+                </article>
               </Reveal>
             ))}
           </div>
-        </div>
-      </section>
-
-      {/* Why GreenBasket */}
-      <section
-        id="why-us"
-        className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8 lg:py-24"
-      >
-        <Reveal className="mx-auto max-w-2xl text-center">
-          <span className="text-xs font-bold uppercase tracking-[0.2em] text-primary">
-            Why GreenBasket
-          </span>
-          <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-brand-deep sm:text-4xl">
-            Good for you. Great for growers.
-          </h2>
-          <p className="mt-4 text-base leading-relaxed text-muted-foreground">
-            We built GreenBasket to make eating well effortless — and to make
-            sure the people who grow our food get a fair, honest deal.
-          </p>
-        </Reveal>
-
-        <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {features.map((feature, index) => (
-            <Reveal key={feature.title} delay={index * 0.06} className="h-full">
-              <div className="h-full rounded-3xl border border-border/70 bg-card p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-xl hover:shadow-emerald-950/10">
-                <span className="grid size-11 place-items-center rounded-xl bg-primary/10 text-primary">
-                  <feature.icon className="size-5" />
-                </span>
-                <h3 className="mt-4 text-base font-bold text-brand-deep">
-                  {feature.title}
-                </h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-                  {feature.description}
-                </p>
-              </div>
-            </Reveal>
-          ))}
         </div>
       </section>
 
