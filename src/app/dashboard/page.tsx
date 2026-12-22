@@ -17,10 +17,10 @@ import {
   Store,
   TrendingUp,
   Truck,
-  Users,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
+import { AdminDashboard } from "@/components/admin/admin-dashboard";
 import { ProductCard } from "@/components/product-card";
 import { authClient } from "@/lib/auth-client";
 import { resolveRole, roleLabels, type UserRole } from "@/lib/auth-role";
@@ -213,67 +213,6 @@ const lowStock = [
   { emoji: "☕", name: "Cold Brew Coffee", left: "9 left", progress: 25 },
 ];
 
-const adminStats: Stat[] = [
-  {
-    label: "Gross volume",
-    value: "$48.2k",
-    hint: "+8.2% this week",
-    icon: TrendingUp,
-    tint: "bg-primary/10 text-primary",
-  },
-  {
-    label: "Active customers",
-    value: "3,240",
-    hint: "+124 this week",
-    icon: Users,
-    tint: "bg-sky-500/10 text-sky-600",
-  },
-  {
-    label: "Verified sellers",
-    value: "186",
-    hint: "6 awaiting review",
-    icon: Store,
-    tint: "bg-amber-500/10 text-amber-600",
-  },
-  {
-    label: "Open disputes",
-    value: "3",
-    hint: "Down from 7",
-    icon: ShieldCheck,
-    tint: "bg-rose-500/10 text-rose-600",
-  },
-];
-
-const platformHealth = [
-  { label: "Order completion", value: 98.2 },
-  { label: "On-time delivery", value: 96.4 },
-  { label: "Seller verification", value: 91.7 },
-  { label: "Freshness rating", value: 97.1 },
-];
-
-const adminActivity = [
-  {
-    emoji: "🌱",
-    title: "Fern & Field Farm joined as a verified seller",
-    meta: "12 minutes ago",
-  },
-  {
-    emoji: "✅",
-    title: "Refund #RF-208 resolved in favour of the customer",
-    meta: "38 minutes ago",
-  },
-  {
-    emoji: "💸",
-    title: "Payout batch #PB-87 completed · $12,480",
-    meta: "1 hour ago",
-  },
-  {
-    emoji: "🍯",
-    title: "New product approved: Wildflower Honey",
-    meta: "2 hours ago",
-  },
-];
-
 function StatsGrid({ stats }: { stats: Stat[] }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -380,7 +319,7 @@ function DashboardLoading() {
 }
 
 export default function DashboardPage() {
-  const { data: session, isPending, error } = authClient.useSession();
+  const { data: session, isPending, error, refetch } = authClient.useSession();
 
   if (isPending) return <DashboardLoading />;
 
@@ -432,16 +371,23 @@ export default function DashboardPage() {
 
   const user = session.user;
   const role = resolveRole(user);
+
+  if (role === "admin") {
+    return (
+      <AdminDashboard
+        user={{ name: user.name, email: user.email, image: user.image }}
+        onProfileUpdated={async () => {
+          await refetch();
+        }}
+      />
+    );
+  }
+
   const theme = roleThemes[role];
   const firstName = user.name?.split(" ")[0] || "friend";
   const ThemeIcon = theme.icon;
 
-  const stats =
-    role === "seller"
-      ? sellerStats
-      : role === "admin"
-        ? adminStats
-        : customerStats;
+  const stats = role === "seller" ? sellerStats : customerStats;
 
   return (
     <div className="relative overflow-hidden">
@@ -481,9 +427,7 @@ export default function DashboardPage() {
               <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/75 sm:text-base">
                 {role === "seller"
                   ? "Here is how your store is blooming today — orders, stock and revenue at a glance."
-                  : role === "admin"
-                    ? "A clear view of the whole GreenBasket marketplace, from sellers to payouts."
-                    : "Fresh picks, live orders and your GreenBasket perks are all ready for you."}
+                  : "Fresh picks, live orders and your GreenBasket perks are all ready for you."}
               </p>
 
               <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -701,81 +645,6 @@ export default function DashboardPage() {
           </section>
         )}
 
-        {role === "admin" && (
-          <section className="mt-6 grid gap-5 lg:grid-cols-2">
-            <div className="rounded-3xl border border-border/70 bg-card p-5 shadow-sm sm:p-6">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-lg font-extrabold text-brand-deep">
-                    Platform health
-                  </h2>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Live marketplace performance over the last 7 days.
-                  </p>
-                </div>
-                <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary">
-                  Healthy
-                </span>
-              </div>
-              <ul className="mt-6 space-y-5">
-                {platformHealth.map((item) => (
-                  <li key={item.label}>
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="font-semibold text-foreground/80">
-                        {item.label}
-                      </span>
-                      <span className="font-extrabold text-brand-deep">
-                        {item.value}%
-                      </span>
-                    </div>
-                    <div className="mt-2 h-2 overflow-hidden rounded-full bg-secondary">
-                      <div
-                        className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-lime-400"
-                        style={{ width: `${item.value}%` }}
-                      />
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="rounded-3xl border border-border/70 bg-card p-5 shadow-sm sm:p-6">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-lg font-extrabold text-brand-deep">
-                    Recent activity
-                  </h2>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    What is buzzing across GreenBasket right now.
-                  </p>
-                </div>
-                <span className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary">
-                  <Sparkles className="size-[18px]" />
-                </span>
-              </div>
-              <ul className="mt-5 space-y-3">
-                {adminActivity.map((activity) => (
-                  <li
-                    key={activity.title}
-                    className="flex items-center gap-3 rounded-2xl border border-border/60 bg-background/60 p-3.5"
-                  >
-                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-secondary to-accent text-lg">
-                      {activity.emoji}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold leading-snug text-brand-deep">
-                        {activity.title}
-                      </p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        {activity.meta}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </section>
-        )}
       </div>
     </div>
   );
