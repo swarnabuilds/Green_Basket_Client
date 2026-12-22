@@ -1,15 +1,9 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { getProduct, products, type Product } from "@/lib/products";
 
 export type CartLine = {
   productId: string;
-  quantity: number;
-};
-
-export type CartEntry = {
-  product: Product;
   quantity: number;
 };
 
@@ -23,7 +17,6 @@ const listeners = new Set<() => void>();
 function sanitize(value: unknown): CartLine[] {
   if (!Array.isArray(value)) return EMPTY;
 
-  const validIds = new Set(products.map((product) => product.id));
   const merged = new Map<string, number>();
 
   for (const item of value) {
@@ -32,7 +25,9 @@ function sanitize(value: unknown): CartLine[] {
     const productId = (item as { productId?: unknown }).productId;
     const quantity = (item as { quantity?: unknown }).quantity;
 
-    if (typeof productId !== "string" || !validIds.has(productId)) continue;
+    if (typeof productId !== "string" || productId.trim().length === 0) {
+      continue;
+    }
     if (typeof quantity !== "number" || !Number.isFinite(quantity)) continue;
 
     const safeQuantity = Math.min(99, Math.floor(quantity));
@@ -172,11 +167,4 @@ export function useHydrated() {
 
 export function useCartCount() {
   return useCart().reduce((total, line) => total + line.quantity, 0);
-}
-
-export function getCartEntries(lines: CartLine[]): CartEntry[] {
-  return lines.flatMap((line) => {
-    const product = getProduct(line.productId);
-    return product ? [{ product, quantity: line.quantity }] : [];
-  });
 }

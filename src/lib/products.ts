@@ -10,6 +10,14 @@ export type Product = {
   tint: string;
   badge?: string;
   description: string;
+  // Optional fields returned by the backend product API.
+  slug?: string;
+  image?: string | null;
+  stock?: number;
+  discountedPrice?: number | null;
+  effectivePrice?: number;
+  storeId?: string | null;
+  storeName?: string;
 };
 
 export type Category = {

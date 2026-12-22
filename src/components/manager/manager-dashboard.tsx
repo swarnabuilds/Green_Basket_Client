@@ -1,0 +1,1458 @@
+"use client";
+
+import { useCallback, useMemo, useState } from "react";
+import Link from "next/link";
+import { AnimatePresence, motion } from "motion/react";
+import {
+  ArrowRight,
+  CalendarDays,
+  ChevronDown,
+  CircleCheckBig,
+  ClipboardList,
+  Clock,
+  ImagePlus,
+  Inbox,
+  LayoutDashboard,
+  MapPin,
+  Package,
+  PackageCheck,
+  PackagePlus,
+  PackageX,
+  Pencil,
+  Phone,
+  Plus,
+  RefreshCw,
+  Search,
+  ShoppingBag,
+  Sparkles,
+  Store,
+  Tag,
+  Trash2,
+  TriangleAlert,
+  UserRound,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
+import { ProfileEditor } from "@/components/dashboard/profile-editor";
+import {
+  DashboardHero,
+  DashboardTabs,
+  EmptyState,
+  ErrorState,
+  ListSkeleton,
+  Modal,
+  PaymentBadge,
+  ProductThumb,
+  Skeleton,
+  Spinner,
+  StatCard,
+  StatsSkeleton,
+  StatusBadge,
+  formatDateTime,
+  formatNumber,
+  orderMeta,
+  type DashboardTab,
+} from "@/components/dashboard/shared";
+import { ProductForm } from "@/components/manager/product-form";
+import { useToast } from "@/components/toast-provider";
+import { getErrorMessage } from "@/lib/api-client";
+import { formatPrice } from "@/lib/format";
+import {
+  createManagerProduct,
+  deleteManagerProduct,
+  getManagerOrders,
+  getManagerOverview,
+  getManagerProfile,
+  getManagerStore,
+  updateManagerOrderStatus,
+  updateManagerProduct,
+  type ProductInput,
+} from "@/lib/manager-api";
+import type { Order, OrderStatus } from "@/lib/order-types";
+import type { ApiProduct } from "@/lib/product-api";
+import { useAsyncData } from "@/lib/use-async-data";
+import { cn } from "@/lib/utils";
+
+type TabId = "overview" | "store" | "add" | "orders" | "profile";
+
+type OrderFilter = "all" | OrderStatus;
+
+const BASE_TABS: DashboardTab<TabId>[] = [
+  { id: "overview", label: "Overview", icon: LayoutDashboard },
+  { id: "store", label: "My Store", icon: Store },
+  { id: "add", label: "Add Products", icon: PackagePlus },
+  { id: "orders", label: "Manage Orders", icon: ClipboardList },
+  { id: "profile", label: "Profile", icon: UserRound },
+];
+
+// Order statuses a Store Manager is allowed to set.
+const MANAGER_ORDER_STATUSES: OrderStatus[] = [
+  "pending",
+  "confirmed",
+  "processing",
+  "ready_for_delivery",
+  "out_for_delivery",
+  "delivered",
+  "cancelled",
+];
+
+const LOW_STOCK_THRESHOLD = 5;
+const NO_ORDERS: Order[] = [];
+
+const filterPillClass = (active: boolean) =>
+  cn(
+    "shrink-0 rounded-full px-3.5 py-2 text-xs font-bold transition-all",
+    active
+      ? "bg-brand-deep text-white shadow-md shadow-emerald-950/15"
+      : "bg-secondary/60 text-muted-foreground hover:bg-secondary hover:text-foreground",
+  );
+
+/* -------------------------------------------------------------------------- */
+/*  Small pieces                                                              */
+/* -------------------------------------------------------------------------- */
+
+function ProductStockBadge({ stock }: { stock: number }) {
+  if (stock <= 0) {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/90 px-2.5 py-1 text-[10px] font-bold text-white shadow-sm backdrop-blur">
+        <PackageX className="size-3" />
+        Out of stock
+      </span>
+    );
+  }
+  if (stock <= LOW_STOCK_THRESHOLD) {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/90 px-2.5 py-1 text-[10px] font-bold text-white shadow-sm backdrop-blur">
+        <TriangleAlert className="size-3" />
+        Low · {stock} left
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600/90 px-2.5 py-1 text-[10px] font-bold text-white shadow-sm backdrop-blur">
+      <PackageCheck className="size-3" />
+      In stock · {stock}
+    </span>
+  );
+}
+
+function OverviewRecentOrders({
+  orders,
+  onViewAll,
+}: {
+  orders: Order[];
+  onViewAll: () => void;
+}) {
+  return (
+    <div className="rounded-3xl border border-border/70 bg-card p-5 shadow-sm sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
+            <ShoppingBag className="size-3.5" />
+            Order feed
+          </span>
+          <h2 className="mt-1.5 text-lg font-extrabold text-brand-deep">
+            Recent orders
+          </h2>
+        </div>
+        <button
+          type="button"
+          onClick={onViewAll}
+          className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-background px-4 text-xs font-bold text-brand-deep transition-colors hover:bg-secondary"
+        >
+          Manage all
+          <ArrowRight className="size-3.5 text-primary" />
+        </button>
+      </div>
+
+      {orders.length === 0 ? (
+        <div className="mt-5">
+          <EmptyState
+            icon={Inbox}
+            title="No orders yet"
+            description="New orders from customers will appear here as soon as they check out."
+          />
+        </div>
+      ) : (
+        <ul className="mt-5 space-y-3">
+          {orders.map((order) => {
+            const first = order.items[0];
+            return (
+              <li
+                key={order.id}
+                className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-background/60 p-3.5 sm:flex-row sm:items-center"
+              >
+                <ProductThumb
+                  image={first?.image}
+                  emoji={first?.emoji}
+                  alt={first?.name || order.orderNumber}
+                  className="size-12 rounded-2xl"
+                  emojiClassName="text-2xl"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-sm font-bold text-brand-deep">
+                      {order.orderNumber}
+                    </p>
+                    <span className="text-[11px] font-semibold text-muted-foreground">
+                      {order.customerName}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {order.itemsCount}{" "}
+                    {order.itemsCount === 1 ? "item" : "items"} ·{" "}
+                    {formatDateTime(order.createdAt)}
+                  </p>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <StatusBadge status={order.status} />
+                    <PaymentBadge status={order.paymentStatus} />
+                  </div>
+                </div>
+                <p className="shrink-0 text-base font-extrabold text-brand-deep">
+                  {formatPrice(order.total)}
+                </p>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function OverviewLowStock({
+  products,
+  onOpenInventory,
+}: {
+  products: ApiProduct[];
+  onOpenInventory: () => void;
+}) {
+  return (
+    <div className="rounded-3xl border border-border/70 bg-card p-5 shadow-sm sm:p-6">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-amber-600">
+            <TriangleAlert className="size-3.5" />
+            Stock watch
+          </span>
+          <h2 className="mt-1.5 text-lg font-extrabold text-brand-deep">
+            Low stock alerts
+          </h2>
+        </div>
+        <span className="rounded-full bg-amber-500/15 px-2.5 py-1 text-[11px] font-bold text-amber-700">
+          {products.length} {products.length === 1 ? "alert" : "alerts"}
+        </span>
+      </div>
+
+      {products.length === 0 ? (
+        <div className="mt-5">
+          <EmptyState
+            icon={PackageCheck}
+            title="All stocked up"
+            description="Every product currently has more than 5 units available."
+          />
+        </div>
+      ) : (
+        <ul className="mt-5 space-y-4">
+          {products.map((product) => {
+            const percent = Math.min(
+              100,
+              Math.max(8, Math.round((product.stock / LOW_STOCK_THRESHOLD) * 100)),
+            );
+            return (
+              <li key={product.id}>
+                <div className="flex items-center gap-3">
+                  <ProductThumb
+                    image={product.image}
+                    emoji={product.emoji}
+                    tint={product.tint}
+                    alt={product.name}
+                    className="size-10 rounded-xl"
+                    emojiClassName="text-xl"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="truncate text-sm font-bold text-brand-deep">
+                        {product.name}
+                      </p>
+                      <span className="shrink-0 text-[11px] font-bold text-amber-700">
+                        {product.stock} left
+                      </span>
+                    </div>
+                    <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-secondary">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-amber-400 to-rose-400 transition-all duration-500"
+                        style={{ width: `${percent}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <button
+        type="button"
+        onClick={onOpenInventory}
+        className="mt-5 inline-flex h-10 w-full items-center justify-center gap-2 rounded-full border border-border bg-background text-xs font-bold text-brand-deep transition-colors hover:bg-secondary"
+      >
+        Open inventory
+        <ArrowRight className="size-3.5 text-primary" />
+      </button>
+    </div>
+  );
+}
+
+function StoreProductCard({
+  product,
+  onEdit,
+  onDelete,
+}: {
+  product: ApiProduct;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  const effectivePrice = product.effectivePrice ?? product.price;
+  const discounted = effectivePrice < product.price;
+
+  return (
+    <motion.article
+      layout
+      initial={{ opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+      className="group flex h-full flex-col overflow-hidden rounded-3xl border border-border/70 bg-card p-3 shadow-sm transition-shadow hover:border-primary/25 hover:shadow-xl hover:shadow-emerald-950/10"
+    >
+      <div className="relative overflow-hidden rounded-2xl">
+        <ProductThumb
+          image={product.image}
+          emoji={product.emoji}
+          tint={product.tint}
+          alt={product.name}
+          className="aspect-[4/3] w-full transition-transform duration-500 group-hover:scale-[1.03]"
+          emojiClassName="text-5xl drop-shadow-sm"
+        />
+        <div className="absolute left-3 top-3">
+          <ProductStockBadge stock={product.stock} />
+        </div>
+        {product.badge && (
+          <span className="absolute right-3 top-3 rounded-full bg-white/85 px-2.5 py-1 text-[10px] font-bold text-brand-deep shadow-sm backdrop-blur">
+            {product.badge}
+          </span>
+        )}
+      </div>
+
+      <div className="flex flex-1 flex-col px-1.5 pb-1 pt-4">
+        <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
+          {product.category}
+        </p>
+        <h3 className="mt-1 text-base font-extrabold leading-snug text-brand-deep">
+          {product.name}
+        </h3>
+        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+          {product.description}
+        </p>
+
+        <div className="mt-3 flex flex-1 items-end justify-between gap-3 pt-1">
+          <div>
+            <p className="text-lg font-extrabold tracking-tight text-brand-deep">
+              {formatPrice(effectivePrice)}
+              <span className="ml-1 text-[11px] font-medium text-muted-foreground">
+                / {product.unit}
+              </span>
+            </p>
+            {discounted && (
+              <p className="text-[11px] font-semibold text-muted-foreground line-through">
+                {formatPrice(product.price)}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="mt-4 grid grid-cols-2 gap-2 border-t border-border/60 pt-3">
+          <button
+            type="button"
+            onClick={onEdit}
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-border bg-background text-xs font-bold text-brand-deep transition-colors hover:border-primary/30 hover:bg-secondary"
+          >
+            <Pencil className="size-3.5" />
+            Edit
+          </button>
+          <button
+            type="button"
+            onClick={onDelete}
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-rose-500/10 text-xs font-bold text-rose-600 transition-colors hover:bg-rose-500/15"
+          >
+            <Trash2 className="size-3.5" />
+            Delete
+          </button>
+        </div>
+      </div>
+    </motion.article>
+  );
+}
+
+function ManagerOrderCard({
+  order,
+  updating,
+  onStatusChange,
+}: {
+  order: Order;
+  updating: boolean;
+  onStatusChange: (status: OrderStatus) => void;
+}) {
+  return (
+    <motion.article
+      layout
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+      className="rounded-3xl border border-border/70 bg-card p-4 shadow-sm sm:p-5"
+    >
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-base font-extrabold text-brand-deep">
+              {order.orderNumber}
+            </h3>
+            <StatusBadge status={order.status} />
+            <PaymentBadge status={order.paymentStatus} />
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-foreground/75">
+              <UserRound className="size-3.5 text-primary" />
+              {order.customerName}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <CalendarDays className="size-3.5" />
+              {formatDateTime(order.createdAt)}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <ShoppingBag className="size-3.5" />
+              {order.itemsCount} {order.itemsCount === 1 ? "item" : "items"}
+            </span>
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center justify-between gap-3 sm:flex-col sm:items-end">
+          <p className="text-xl font-extrabold tracking-tight text-brand-deep">
+            {formatPrice(order.total)}
+          </p>
+          {order.transactionId && (
+            <p className="font-mono text-[10px] font-semibold text-muted-foreground">
+              {order.transactionId}
+            </p>
+          )}
+        </div>
+      </div>
+
+      <div className="mt-4 grid gap-3 rounded-2xl border border-border/60 bg-background/60 p-3.5 lg:grid-cols-[1.15fr_1fr]">
+        <ul className="space-y-2">
+          {order.items.map((item, index) => (
+            <li
+              key={`${item.productId}-${index}`}
+              className="flex items-center gap-2.5 text-xs"
+            >
+              <ProductThumb
+                image={item.image}
+                emoji={item.emoji}
+                alt={item.name}
+                className="size-9 rounded-xl"
+                emojiClassName="text-lg"
+              />
+              <span className="min-w-0 flex-1 truncate font-semibold text-foreground/80">
+                {item.name}
+              </span>
+              <span className="shrink-0 font-bold text-muted-foreground">
+                ×{item.quantity}
+              </span>
+              <span className="w-14 shrink-0 text-right font-bold text-brand-deep">
+                {formatPrice(item.lineTotal)}
+              </span>
+            </li>
+          ))}
+        </ul>
+
+        <div className="space-y-2 border-t border-dashed border-border pt-3 text-xs lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0">
+          {order.delivery ? (
+            <>
+              <p className="flex items-start gap-2 text-muted-foreground">
+                <MapPin className="mt-0.5 size-3.5 shrink-0 text-primary" />
+                <span className="leading-relaxed text-foreground/80">
+                  {order.delivery.address}
+                </span>
+              </p>
+              <p className="flex items-center gap-2 text-muted-foreground">
+                <Phone className="size-3.5 shrink-0 text-primary" />
+                <span className="font-semibold text-foreground/80">
+                  {order.delivery.contactNumber}
+                </span>
+              </p>
+              <p className="flex items-center gap-2 text-muted-foreground">
+                <UserRound className="size-3.5 shrink-0 text-primary" />
+                <span>{order.delivery.name}</span>
+              </p>
+            </>
+          ) : (
+            <p className="text-muted-foreground">
+              No delivery details stored for this order.
+            </p>
+          )}
+          <div className="flex items-center justify-between gap-2 pt-1 text-[11px] text-muted-foreground">
+            <span>Subtotal {formatPrice(order.subtotal)}</span>
+            <span>
+              Delivery{" "}
+              {order.deliveryFee === 0 ? "Free" : formatPrice(order.deliveryFee)}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-4 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-[11px] font-medium text-muted-foreground">
+          <Clock className="mr-1 inline size-3.5 text-primary" />
+          Updated {formatDateTime(order.updatedAt)}
+        </p>
+        <div className="flex items-center gap-2">
+          <label
+            htmlFor={`order-status-${order.id}`}
+            className="text-[11px] font-bold text-foreground/75"
+          >
+            Order status
+          </label>
+          <div className="relative">
+            <select
+              id={`order-status-${order.id}`}
+              value={order.status}
+              disabled={updating}
+              onChange={(event) =>
+                onStatusChange(event.target.value as OrderStatus)
+              }
+              className="h-10 cursor-pointer appearance-none rounded-full border border-border bg-background pl-4 pr-9 text-xs font-bold text-brand-deep outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10 disabled:cursor-wait disabled:opacity-60"
+            >
+              {MANAGER_ORDER_STATUSES.map((status) => (
+                <option key={status} value={status}>
+                  {orderMeta[status].label}
+                </option>
+              ))}
+            </select>
+            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
+              {updating ? (
+                <Spinner className="size-3.5" />
+              ) : (
+                <ChevronDown className="size-4" />
+              )}
+            </span>
+          </div>
+        </div>
+      </div>
+    </motion.article>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Manager dashboard                                                         */
+/* -------------------------------------------------------------------------- */
+
+export function ManagerDashboard({
+  user,
+  onProfileUpdated,
+}: {
+  user: { name?: string | null; email?: string | null; image?: string | null };
+  onProfileUpdated?: () => void | Promise<void>;
+}) {
+  const { toast } = useToast();
+
+  const [tab, setTab] = useState<TabId>("overview");
+  const [storeSearch, setStoreSearch] = useState("");
+  const [orderSearch, setOrderSearch] = useState("");
+  const [orderFilter, setOrderFilter] = useState<OrderFilter>("all");
+  const [editingProduct, setEditingProduct] = useState<ApiProduct | null>(null);
+  const [deletingProduct, setDeletingProduct] = useState<ApiProduct | null>(
+    null,
+  );
+  const [deleting, setDeleting] = useState(false);
+  const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
+  const [addFormKey, setAddFormKey] = useState(0);
+
+  const loadOverview = useCallback(
+    (signal: AbortSignal) => getManagerOverview(signal),
+    [],
+  );
+  const loadStore = useCallback(
+    (signal: AbortSignal) => getManagerStore(signal),
+    [],
+  );
+  const loadOrders = useCallback(
+    (signal: AbortSignal) => getManagerOrders(signal),
+    [],
+  );
+  const loadProfile = useCallback(
+    (signal: AbortSignal) => getManagerProfile(signal),
+    [],
+  );
+
+  const overviewQuery = useAsyncData(
+    loadOverview,
+    "We could not load your store overview.",
+  );
+  const storeQuery = useAsyncData(
+    loadStore,
+    "We could not load your store inventory.",
+  );
+  const ordersQuery = useAsyncData(
+    loadOrders,
+    "We could not load your store orders.",
+  );
+  const profileQuery = useAsyncData(
+    loadProfile,
+    "We could not load your profile.",
+  );
+
+  const overview = overviewQuery.data;
+  const storeData = storeQuery.data;
+  const ordersData = ordersQuery.data;
+  const profileData = profileQuery.data;
+
+  const storeName =
+    profileData?.store.name ??
+    overview?.store.name ??
+    storeData?.store.name ??
+    "Your store";
+
+  const refreshOverview = overviewQuery.refresh;
+  const refreshStore = storeQuery.refresh;
+
+  const orders = ordersData?.orders ?? NO_ORDERS;
+
+  const orderCounts = useMemo(() => {
+    const counts: Record<OrderStatus, number> = {
+      pending: 0,
+      confirmed: 0,
+      processing: 0,
+      ready_for_delivery: 0,
+      out_for_delivery: 0,
+      shipped: 0,
+      delivered: 0,
+      cancelled: 0,
+    };
+    for (const order of orders) {
+      if (counts[order.status] !== undefined) counts[order.status] += 1;
+    }
+    return counts;
+  }, [orders]);
+
+  const filteredOrders = useMemo(() => {
+    const query = orderSearch.trim().toLowerCase();
+    return orders.filter((order) => {
+      const matchesFilter =
+        orderFilter === "all" || order.status === orderFilter;
+      const matchesSearch =
+        query.length === 0 ||
+        order.orderNumber.toLowerCase().includes(query) ||
+        order.customerName.toLowerCase().includes(query) ||
+        (order.transactionId ?? "").toLowerCase().includes(query);
+      return matchesFilter && matchesSearch;
+    });
+  }, [orders, orderFilter, orderSearch]);
+
+  const storeProducts = storeData?.products ?? [];
+  const filteredStoreProducts = useMemo(() => {
+    const query = storeSearch.trim().toLowerCase();
+    if (!query) return storeProducts;
+    return storeProducts.filter(
+      (product) =>
+        product.name.toLowerCase().includes(query) ||
+        product.category.toLowerCase().includes(query),
+    );
+  }, [storeProducts, storeSearch]);
+
+  const stats = overview?.stats;
+  const statCards: {
+    label: string;
+    value: string;
+    hint: string;
+    icon: LucideIcon;
+    tint: string;
+    featured?: boolean;
+  }[] = stats
+    ? [
+        {
+          label: "Total Sales",
+          value: formatPrice(stats.totalSales),
+          hint: "From paid orders",
+          icon: Wallet,
+          tint: "from-emerald-500 to-lime-400",
+          featured: true,
+        },
+        {
+          label: "Total Orders",
+          value: formatNumber(stats.totalOrders),
+          hint: "All orders received",
+          icon: ShoppingBag,
+          tint: "from-sky-500 to-cyan-400",
+        },
+        {
+          label: "Pending Orders",
+          value: formatNumber(stats.pendingOrders),
+          hint: "Waiting for confirmation",
+          icon: Clock,
+          tint: "from-amber-500 to-orange-400",
+        },
+        {
+          label: "Completed Orders",
+          value: formatNumber(stats.completedOrders),
+          hint: "Delivered to customers",
+          icon: CircleCheckBig,
+          tint: "from-emerald-500 to-teal-400",
+        },
+        {
+          label: "Total Products",
+          value: formatNumber(stats.totalProducts),
+          hint: "Listed in your store",
+          icon: Package,
+          tint: "from-violet-500 to-purple-400",
+        },
+        {
+          label: "Available Products",
+          value: formatNumber(stats.availableProducts),
+          hint: "In stock right now",
+          icon: PackageCheck,
+          tint: "from-teal-500 to-emerald-400",
+        },
+        {
+          label: "Low Stock Products",
+          value: formatNumber(stats.lowStockProducts),
+          hint: "5 or fewer remaining",
+          icon: TriangleAlert,
+          tint: "from-orange-500 to-amber-400",
+        },
+        {
+          label: "Out of Stock Products",
+          value: formatNumber(stats.outOfStockProducts),
+          hint: "Needs restocking now",
+          icon: PackageX,
+          tint: "from-rose-500 to-red-400",
+        },
+      ]
+    : [];
+
+  const tabs: DashboardTab<TabId>[] = useMemo(
+    () =>
+      BASE_TABS.map((item) =>
+        item.id === "orders"
+          ? { ...item, badge: overview?.stats.pendingOrders }
+          : item,
+      ),
+    [overview?.stats.pendingOrders],
+  );
+
+  const activeLoading =
+    tab === "overview"
+      ? overviewQuery.loading
+      : tab === "store"
+        ? storeQuery.loading
+        : tab === "orders"
+          ? ordersQuery.loading
+          : tab === "profile"
+            ? profileQuery.loading
+            : false;
+
+  const handleRefresh = () => {
+    if (tab === "overview") overviewQuery.refetch();
+    else if (tab === "store") storeQuery.refetch();
+    else if (tab === "orders") ordersQuery.refetch();
+    else if (tab === "profile") profileQuery.refetch();
+    else {
+      overviewQuery.refresh();
+      storeQuery.refresh();
+    }
+  };
+
+  /* ----------------------------- Mutations ------------------------------- */
+
+  const handleCreateProduct = async (values: ProductInput) => {
+    const result = await createManagerProduct(values);
+    toast({
+      variant: "success",
+      title: "Product added",
+      description: `${result.product.name} is now live in ${storeName}.`,
+    });
+    setAddFormKey((value) => value + 1);
+    refreshStore();
+    refreshOverview();
+  };
+
+  const handleUpdateProduct = async (values: ProductInput) => {
+    if (!editingProduct) return;
+    const result = await updateManagerProduct(editingProduct.id, values);
+    toast({
+      variant: "success",
+      title: "Product updated",
+      description: result.message,
+    });
+    setEditingProduct(null);
+    refreshStore();
+    refreshOverview();
+  };
+
+  const handleDeleteProduct = async () => {
+    if (!deletingProduct) return;
+    setDeleting(true);
+    try {
+      const result = await deleteManagerProduct(deletingProduct.id);
+      toast({
+        variant: "success",
+        title: "Product deleted",
+        description: result.message,
+      });
+      setDeletingProduct(null);
+      refreshStore();
+      refreshOverview();
+    } catch (error) {
+      toast({
+        variant: "error",
+        title: "Could not delete product",
+        description: getErrorMessage(
+          error,
+          "We could not delete this product. Please try again.",
+        ),
+      });
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const handleStatusChange = async (order: Order, nextStatus: OrderStatus) => {
+    if (nextStatus === order.status) return;
+    setUpdatingOrderId(order.id);
+    try {
+      const result = await updateManagerOrderStatus(order.id, nextStatus);
+      ordersQuery.setData((previous) =>
+        previous
+          ? {
+              orders: previous.orders.map((item) =>
+                item.id === order.id ? result.order : item,
+              ),
+            }
+          : previous,
+      );
+      toast({
+        variant: "success",
+        title: "Order updated",
+        description: result.message,
+      });
+      refreshOverview();
+    } catch (error) {
+      toast({
+        variant: "error",
+        title: "Could not update order",
+        description: getErrorMessage(
+          error,
+          "We could not update this order. Please try again.",
+        ),
+      });
+    } finally {
+      setUpdatingOrderId(null);
+    }
+  };
+
+  /* ------------------------------- Derived ------------------------------- */
+
+  const firstName = user.name?.trim().split(/\s+/)[0] || "Manager";
+  const inStockCount = storeProducts.filter((product) => product.stock > 0).length;
+  const lowStockCount = storeProducts.filter(
+    (product) =>
+      product.stock > 0 && product.stock <= LOW_STOCK_THRESHOLD,
+  ).length;
+  const outOfStockCount = storeProducts.filter(
+    (product) => product.stock <= 0,
+  ).length;
+
+  return (
+    <div className="relative overflow-hidden">
+      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
+        <div className="bg-grid-soft absolute inset-0 opacity-50" />
+      </div>
+
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+        <DashboardHero
+          eyebrow="Store Manager dashboard"
+          icon={Store}
+          title={`Welcome back, ${firstName}!`}
+          description={`Here's how ${storeName} is doing today — track orders, manage stock and keep customers happy.`}
+          userName={user.name ?? "Store Manager"}
+          userEmail={user.email ?? ""}
+          userImage={user.image}
+          roleLabel="Store Manager"
+          storeName={storeName}
+          actions={
+            <>
+              <button
+                type="button"
+                onClick={handleRefresh}
+                disabled={activeLoading}
+                className="inline-flex h-11 items-center gap-2 rounded-full bg-white/15 px-4 text-xs font-bold text-white backdrop-blur transition-colors hover:bg-white/25 disabled:opacity-60"
+              >
+                <RefreshCw
+                  className={cn("size-4", activeLoading && "animate-spin")}
+                />
+                {activeLoading ? "Refreshing…" : "Refresh"}
+              </button>
+              <Link
+                href="/shop"
+                className="group inline-flex h-11 items-center gap-2 rounded-full bg-white px-5 text-xs font-extrabold text-brand-deep shadow-lg transition-all hover:-translate-y-0.5 hover:shadow-xl"
+              >
+                View storefront
+                <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+              </Link>
+            </>
+          }
+        />
+
+        <div className="mt-6">
+          <DashboardTabs
+            tabs={tabs}
+            active={tab}
+            onChange={setTab}
+            layoutId="manager-tab-indicator"
+          />
+        </div>
+
+        <div className="mt-6">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={tab}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            >
+              {/* ------------------------------ Overview ------------------------------ */}
+              {tab === "overview" &&
+                (overviewQuery.loading && !overview ? (
+                  <div className="space-y-5">
+                    <StatsSkeleton count={8} />
+                    <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
+                      <Skeleton className="h-80" />
+                      <Skeleton className="h-80" />
+                    </div>
+                  </div>
+                ) : overviewQuery.error ? (
+                  <ErrorState
+                    message={overviewQuery.error}
+                    onRetry={overviewQuery.refetch}
+                  />
+                ) : overview ? (
+                  <div className="space-y-5">
+                    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                      {statCards.map((card, index) => (
+                        <StatCard
+                          key={card.label}
+                          label={card.label}
+                          value={card.value}
+                          hint={card.hint}
+                          icon={card.icon}
+                          tint={card.tint}
+                          featured={card.featured}
+                          index={index}
+                        />
+                      ))}
+                    </div>
+
+                    <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
+                      <OverviewRecentOrders
+                        orders={overview.recentOrders}
+                        onViewAll={() => setTab("orders")}
+                      />
+                      <OverviewLowStock
+                        products={overview.lowStockProducts}
+                        onOpenInventory={() => setTab("store")}
+                      />
+                    </div>
+                  </div>
+                ) : null)}
+
+              {/* ------------------------------ My Store ------------------------------ */}
+              {tab === "store" &&
+                (storeQuery.loading && !storeData ? (
+                  <div className="space-y-5">
+                    <Skeleton className="h-32" />
+                    <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                      {Array.from({ length: 6 }).map((_, index) => (
+                        <Skeleton key={index} className="h-[25rem]" />
+                      ))}
+                    </div>
+                  </div>
+                ) : storeQuery.error ? (
+                  <ErrorState
+                    message={storeQuery.error}
+                    onRetry={storeQuery.refetch}
+                  />
+                ) : storeData ? (
+                  <div className="space-y-5">
+                    <div className="rounded-3xl border border-border/70 bg-card p-5 shadow-sm sm:p-6">
+                      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                        <div>
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
+                            <Store className="size-3.5" />
+                            My store
+                          </span>
+                          <h2 className="mt-1.5 text-xl font-extrabold tracking-tight text-brand-deep">
+                            {storeData.store.name}
+                          </h2>
+                          <p className="mt-1 text-sm text-muted-foreground">
+                            Manage the products shoppers see from your store.
+                            Edits and removals go live instantly.
+                          </p>
+                          <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-bold">
+                            <span className="rounded-full bg-secondary px-2.5 py-1 text-foreground/75">
+                              {storeProducts.length}{" "}
+                              {storeProducts.length === 1
+                                ? "product"
+                                : "products"}
+                            </span>
+                            <span className="rounded-full bg-emerald-500/15 px-2.5 py-1 text-emerald-700">
+                              {inStockCount} in stock
+                            </span>
+                            <span className="rounded-full bg-amber-500/15 px-2.5 py-1 text-amber-700">
+                              {lowStockCount} low stock
+                            </span>
+                            <span className="rounded-full bg-rose-500/15 px-2.5 py-1 text-rose-700">
+                              {outOfStockCount} out of stock
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+                          <div className="relative">
+                            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                            <input
+                              type="search"
+                              value={storeSearch}
+                              onChange={(event) =>
+                                setStoreSearch(event.target.value)
+                              }
+                              placeholder="Search products or category"
+                              aria-label="Search store products"
+                              className="h-11 w-full rounded-full border border-border bg-background pl-10 pr-4 text-sm outline-none transition placeholder:text-muted-foreground/70 focus:border-primary focus:ring-4 focus:ring-primary/10 sm:w-64"
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setTab("add")}
+                            className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-brand-deep px-5 text-xs font-bold text-white transition-all hover:bg-primary"
+                          >
+                            <Plus className="size-4" />
+                            Add product
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    {filteredStoreProducts.length === 0 ? (
+                      storeProducts.length === 0 ? (
+                        <EmptyState
+                          icon={Package}
+                          title="No products yet"
+                          description="Add your first product so shoppers can start ordering from your store."
+                          action={
+                            <button
+                              type="button"
+                              onClick={() => setTab("add")}
+                              className="inline-flex h-11 items-center gap-2 rounded-full bg-brand-deep px-6 text-sm font-bold text-white transition-colors hover:bg-primary"
+                            >
+                              <Plus className="size-4" />
+                              Add your first product
+                            </button>
+                          }
+                        />
+                      ) : (
+                        <EmptyState
+                          icon={Search}
+                          title="No matching products"
+                          description={`No products match "${storeSearch.trim()}". Try another name or category.`}
+                          action={
+                            <button
+                              type="button"
+                              onClick={() => setStoreSearch("")}
+                              className="inline-flex h-10 items-center gap-2 rounded-full border border-border bg-background px-5 text-xs font-bold text-brand-deep transition-colors hover:bg-secondary"
+                            >
+                              Clear search
+                            </button>
+                          }
+                        />
+                      )
+                    ) : (
+                      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                        {filteredStoreProducts.map((product) => (
+                          <StoreProductCard
+                            key={product.id}
+                            product={product}
+                            onEdit={() => setEditingProduct(product)}
+                            onDelete={() => setDeletingProduct(product)}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ) : null)}
+
+              {/* ------------------------------ Add Products ------------------------------ */}
+              {tab === "add" && (
+                <div className="grid gap-5 lg:grid-cols-[1.55fr_1fr] lg:items-start">
+                  <div className="rounded-3xl border border-border/70 bg-card p-5 shadow-sm sm:p-7">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
+                      <PackagePlus className="size-3.5" />
+                      New listing
+                    </span>
+                    <h2 className="mt-1.5 text-xl font-extrabold tracking-tight text-brand-deep sm:text-2xl">
+                      Add a product to {storeName}
+                    </h2>
+                    <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+                      Fill in the details below. The product appears in the shop
+                      and on your store page right after saving.
+                    </p>
+                    <div className="mt-6">
+                      <ProductForm
+                        key={addFormKey}
+                        mode="create"
+                        storeName={storeName}
+                        onSubmit={handleCreateProduct}
+                      />
+                    </div>
+                  </div>
+
+                  <aside className="space-y-5 lg:sticky lg:top-24">
+                    <div className="rounded-3xl border border-primary/20 bg-gradient-to-br from-primary/10 via-card to-accent/40 p-5 shadow-sm sm:p-6">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-card px-3 py-1 text-[11px] font-bold text-primary shadow-sm">
+                        <Sparkles className="size-3.5" />
+                        Store snapshot
+                      </span>
+                      <h3 className="mt-3 text-lg font-extrabold text-brand-deep">
+                        {storeName}
+                      </h3>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {storeData
+                          ? `${storeData.products.length} ${
+                              storeData.products.length === 1
+                                ? "product"
+                                : "products"
+                            } currently listed`
+                          : "Loading your store details…"}
+                      </p>
+                      <dl className="mt-4 grid grid-cols-2 gap-3">
+                        <div className="rounded-2xl border border-border/60 bg-card/80 p-3">
+                          <dt className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
+                            Total products
+                          </dt>
+                          <dd className="mt-1 text-xl font-extrabold text-brand-deep">
+                            {storeData ? formatNumber(storeData.products.length) : "—"}
+                          </dd>
+                        </div>
+                        <div className="rounded-2xl border border-border/60 bg-card/80 p-3">
+                          <dt className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
+                            Low stock
+                          </dt>
+                          <dd className="mt-1 text-xl font-extrabold text-amber-600">
+                            {storeData ? formatNumber(lowStockCount) : "—"}
+                          </dd>
+                        </div>
+                      </dl>
+                    </div>
+
+                    <div className="rounded-3xl border border-border/70 bg-card p-5 shadow-sm sm:p-6">
+                      <h3 className="text-base font-extrabold text-brand-deep">
+                        Tips for a great listing
+                      </h3>
+                      <ul className="mt-4 space-y-3.5 text-xs leading-relaxed text-muted-foreground">
+                        <li className="flex gap-3">
+                          <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                            <ImagePlus className="size-4" />
+                          </span>
+                          <span>
+                            <strong className="text-foreground/80">
+                              Use a bright photo.
+                            </strong>{" "}
+                            Clear, well-lit images help shoppers decide faster.
+                          </span>
+                        </li>
+                        <li className="flex gap-3">
+                          <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-amber-500/10 text-amber-600">
+                            <Tag className="size-4" />
+                          </span>
+                          <span>
+                            <strong className="text-foreground/80">
+                              Price clearly.
+                            </strong>{" "}
+                            Add a discounted price to show a strikethrough and
+                            savings badge automatically.
+                          </span>
+                        </li>
+                        <li className="flex gap-3">
+                          <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-emerald-500/10 text-emerald-600">
+                            <PackageCheck className="size-4" />
+                          </span>
+                          <span>
+                            <strong className="text-foreground/80">
+                              Keep stock accurate.
+                            </strong>{" "}
+                            You will get low-stock alerts when 5 or fewer units
+                            remain.
+                          </span>
+                        </li>
+                        <li className="flex gap-3">
+                          <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-violet-500/10 text-violet-600">
+                            <Sparkles className="size-4" />
+                          </span>
+                          <span>
+                            <strong className="text-foreground/80">
+                              Write a helpful description.
+                            </strong>{" "}
+                            Mention freshness, origin or serving ideas.
+                          </span>
+                        </li>
+                      </ul>
+                    </div>
+                  </aside>
+                </div>
+              )}
+
+              {/* ------------------------------ Manage Orders ------------------------------ */}
+              {tab === "orders" &&
+                (ordersQuery.loading && !ordersData ? (
+                  <div className="space-y-4">
+                    <Skeleton className="h-32" />
+                    <ListSkeleton rows={3} />
+                    <ListSkeleton rows={3} />
+                  </div>
+                ) : ordersQuery.error ? (
+                  <ErrorState
+                    message={ordersQuery.error}
+                    onRetry={ordersQuery.refetch}
+                  />
+                ) : ordersData ? (
+                  <div className="space-y-5">
+                    <div className="rounded-3xl border border-border/70 bg-card p-4 shadow-sm sm:p-5">
+                      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                        <div>
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
+                            <ClipboardList className="size-3.5" />
+                            Order queue
+                          </span>
+                          <h2 className="mt-1.5 text-xl font-extrabold tracking-tight text-brand-deep">
+                            Manage orders
+                          </h2>
+                          <p className="mt-1 text-sm text-muted-foreground">
+                            Review incoming orders for {storeName} and keep
+                            customers updated on progress.
+                          </p>
+                        </div>
+                        <div className="relative w-full lg:w-72">
+                          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                          <input
+                            type="search"
+                            value={orderSearch}
+                            onChange={(event) =>
+                              setOrderSearch(event.target.value)
+                            }
+                            placeholder="Search order #, customer or TXN"
+                            aria-label="Search orders"
+                            className="h-11 w-full rounded-full border border-border bg-background pl-10 pr-4 text-sm outline-none transition placeholder:text-muted-foreground/70 focus:border-primary focus:ring-4 focus:ring-primary/10"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="no-scrollbar mt-4 flex gap-1.5 overflow-x-auto pb-1">
+                        <button
+                          type="button"
+                          onClick={() => setOrderFilter("all")}
+                          className={filterPillClass(orderFilter === "all")}
+                        >
+                          All ({orders.length})
+                        </button>
+                        {MANAGER_ORDER_STATUSES.map((status) => (
+                          <button
+                            key={status}
+                            type="button"
+                            onClick={() => setOrderFilter(status)}
+                            className={filterPillClass(orderFilter === status)}
+                          >
+                            {orderMeta[status].label} ({orderCounts[status]})
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {filteredOrders.length === 0 ? (
+                      <EmptyState
+                        icon={Inbox}
+                        title={
+                          orders.length === 0
+                            ? "No orders yet"
+                            : "No orders match these filters"
+                        }
+                        description={
+                          orders.length === 0
+                            ? "When customers check out from your store, their orders will show up here so you can confirm and fulfil them."
+                            : "Try a different status filter or clear your search to see more orders."
+                        }
+                        action={
+                          orders.length > 0 ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOrderFilter("all");
+                                setOrderSearch("");
+                              }}
+                              className="inline-flex h-10 items-center gap-2 rounded-full border border-border bg-background px-5 text-xs font-bold text-brand-deep transition-colors hover:bg-secondary"
+                            >
+                              Clear filters
+                            </button>
+                          ) : undefined
+                        }
+                      />
+                    ) : (
+                      <>
+                        <p className="text-xs font-semibold text-muted-foreground">
+                          Showing{" "}
+                          <span className="font-extrabold text-brand-deep">
+                            {filteredOrders.length}
+                          </span>{" "}
+                          of{" "}
+                          <span className="font-extrabold text-brand-deep">
+                            {orders.length}
+                          </span>{" "}
+                          {orders.length === 1 ? "order" : "orders"}
+                        </p>
+                        <div className="space-y-4">
+                          {filteredOrders.map((order) => (
+                            <ManagerOrderCard
+                              key={order.id}
+                              order={order}
+                              updating={updatingOrderId === order.id}
+                              onStatusChange={(status) =>
+                                handleStatusChange(order, status)
+                              }
+                            />
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                ) : null)}
+
+              {/* ------------------------------ Profile ------------------------------ */}
+              {tab === "profile" &&
+                (profileQuery.loading && !profileData ? (
+                  <div className="grid gap-5 lg:grid-cols-[0.85fr_1.35fr]">
+                    <Skeleton className="h-[26rem]" />
+                    <Skeleton className="h-[26rem]" />
+                  </div>
+                ) : profileQuery.error ? (
+                  <ErrorState
+                    message={profileQuery.error}
+                    onRetry={profileQuery.refetch}
+                  />
+                ) : profileData ? (
+                  <ProfileEditor
+                    key={`${profileData.user.id}:${profileData.user.updatedAt ?? ""}`}
+                    profile={profileData.user}
+                    storeName={profileData.store.name}
+                    roleLabel="Store Manager"
+                    title="Store manager profile"
+                    description="Update the personal details on your GreenBasket account. Your store name and store assignment are managed by the admin team."
+                    onSubmit={(input) => updateManagerProfile(input)}
+                    onSaved={(savedUser) => {
+                      profileQuery.setData((previous) =>
+                        previous ? { ...previous, user: savedUser } : previous,
+                      );
+                      void onProfileUpdated?.();
+                    }}
+                  />
+                ) : null)}
+            </motion.div>
+          </AnimatePresence>
+        </div>
+      </div>
+
+      {/* Edit product modal */}
+      <Modal
+        open={Boolean(editingProduct)}
+        onClose={() => setEditingProduct(null)}
+        title="Edit product"
+        subtitle={
+          editingProduct
+            ? `Update the listing for ${editingProduct.name}. Changes go live immediately.`
+            : undefined
+        }
+        maxWidth="max-w-3xl"
+      >
+        {editingProduct && (
+          <ProductForm
+            key={editingProduct.id}
+            mode="edit"
+            storeName={storeData?.store.name ?? storeName}
+            initial={editingProduct}
+            onSubmit={handleUpdateProduct}
+            onCancel={() => setEditingProduct(null)}
+          />
+        )}
+      </Modal>
+
+      {/* Delete product confirmation */}
+      <Modal
+        open={Boolean(deletingProduct)}
+        onClose={() => {
+          if (!deleting) setDeletingProduct(null);
+        }}
+        title="Delete this product?"
+        subtitle={
+          deletingProduct
+            ? `${deletingProduct.name} will be removed from your store and the shop.`
+            : undefined
+        }
+        maxWidth="max-w-md"
+      >
+        {deletingProduct && (
+          <div className="space-y-5">
+            <div className="flex items-start gap-3 rounded-2xl border border-rose-200/70 bg-rose-50/70 p-4">
+              <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-rose-500/10 text-rose-600">
+                <Trash2 className="size-5" />
+              </span>
+              <p className="text-xs leading-relaxed text-rose-800">
+                This action cannot be undone. Past orders that include this
+                product are not affected. If a customer has it in their basket,
+                it will be marked as unavailable.
+              </p>
+            </div>
+            <div className="flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={() => setDeletingProduct(null)}
+                disabled={deleting}
+                className="inline-flex h-11 items-center justify-center rounded-full border border-border bg-background px-6 text-xs font-bold text-brand-deep transition-colors hover:bg-secondary disabled:opacity-60"
+              >
+                Keep product
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteProduct}
+                disabled={deleting}
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-rose-600 px-6 text-xs font-bold text-white transition-colors hover:bg-rose-700 disabled:opacity-60"
+              >
+                {deleting ? (
+                  <Spinner className="size-3.5" />
+                ) : (
+                  <Trash2 className="size-3.5" />
+                )}
+                {deleting ? "Deleting…" : "Delete product"}
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+}
