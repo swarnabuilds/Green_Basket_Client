@@ -1,13 +1,25 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
-import { Check, Heart, Plus, Star, Store } from "lucide-react";
+import {
+  BadgePercent,
+  Check,
+  Eye,
+  Heart,
+  Package,
+  ShoppingBag,
+  Star,
+  Store,
+} from "lucide-react";
+import { useToast } from "@/components/toast-provider";
 import { addToCart } from "@/lib/cart-store";
 import { formatPrice } from "@/lib/format";
 import type { Product } from "@/lib/products";
 import { cn } from "@/lib/utils";
+
+const LOW_STOCK_LIMIT = 5;
 
 export function ProductCard({
   product,
@@ -16,36 +28,75 @@ export function ProductCard({
   product: Product;
   className?: string;
 }) {
+  const { toast } = useToast();
   const [added, setAdded] = useState(false);
   const [saved, setSaved] = useState(false);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const timerRef = useRef<number | null>(null);
 
+  useEffect(
+    () => () => {
+      if (timerRef.current) window.clearTimeout(timerRef.current);
+    },
+    [],
+  );
+
   const showImage = Boolean(product.image) && failedSrc !== product.image;
 
+  /* ------------------------------ Pricing ------------------------------- */
   const originalPrice = product.price;
-  const unitPrice =
-    product.effectivePrice ??
-    (product.discountedPrice !== null &&
-    product.discountedPrice !== undefined &&
-    product.discountedPrice > 0 &&
-    product.discountedPrice < product.price
-      ? product.discountedPrice
-      : product.price);
-  const discounted = unitPrice < originalPrice;
+  const payablePrice =
+    product.effectivePrice !== undefined
+      ? product.effectivePrice
+      : product.discountedPrice !== null &&
+          product.discountedPrice !== undefined &&
+          product.discountedPrice > 0 &&
+          product.discountedPrice < product.price
+        ? product.discountedPrice
+        : product.price;
+  const discounted = payablePrice < originalPrice;
+  const discountPercent =
+    discounted && originalPrice > 0
+      ? Math.round((1 - payablePrice / originalPrice) * 100)
+      : 0;
+  const savings = Math.max(0, originalPrice - payablePrice);
 
-  const stock = product.stock;
-  const outOfStock = stock !== undefined && stock <= 0;
-  const lowStock =
-    stock !== undefined && stock > 0 && stock <= 5 ? stock : null;
+  /* ---------------------------- Availability ---------------------------- */
+  const stockKnown = product.stock !== undefined;
+  const stock = Math.max(0, Math.floor(product.stock ?? 0));
+  const outOfStock = stockKnown && stock <= 0;
+  const lowStock = stockKnown && stock > 0 && stock <= LOW_STOCK_LIMIT;
+
+  const availability = outOfStock
+    ? {
+        label: "Out of stock",
+        chip: "bg-rose-500/10 text-rose-600",
+        dot: "bg-rose-500",
+      }
+    : lowStock
+      ? {
+          label: `Only ${stock} left`,
+          chip: "bg-amber-500/10 text-amber-700",
+          dot: "bg-amber-500",
+        }
+      : {
+          label: "In stock",
+          chip: "bg-emerald-500/10 text-emerald-700",
+          dot: "bg-emerald-500",
+        };
 
   const handleAdd = () => {
     if (outOfStock) return;
     addToCart(product.id);
     setAdded(true);
+    toast({
+      variant: "success",
+      title: "Added to cart",
+      description: `${product.name} is now in your basket.`,
+    });
 
     if (timerRef.current) window.clearTimeout(timerRef.current);
-    timerRef.current = window.setTimeout(() => setAdded(false), 1400);
+    timerRef.current = window.setTimeout(() => setAdded(false), 1500);
   };
 
   return (
@@ -57,12 +108,22 @@ export function ProductCard({
         className,
       )}
     >
+      {/* --------------------------- Image stage --------------------------- */}
       <div
         className={cn(
           "relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br",
           product.tint,
         )}
       >
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -left-8 -top-8 size-28 rounded-full bg-white/40 blur-2xl"
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -bottom-10 -right-8 size-32 rounded-full bg-white/30 blur-2xl"
+        />
+
         <Link
           href={`/product/${product.id}`}
           aria-label={`View details for ${product.name}`}
@@ -81,61 +142,96 @@ export function ProductCard({
               )}
             />
           ) : (
-            <span className="text-6xl drop-shadow-sm transition-transform duration-500 ease-out group-hover:-rotate-3 group-hover:scale-110 sm:text-7xl">
+            <span
+              className={cn(
+                "text-6xl drop-shadow-sm transition-transform duration-500 ease-out group-hover:-rotate-3 group-hover:scale-110 sm:text-7xl",
+                outOfStock && "opacity-60 grayscale",
+              )}
+            >
               {product.emoji}
             </span>
           )}
         </Link>
 
-        {(outOfStock || product.badge) && (
-          <span
-            className={cn(
-              "pointer-events-none absolute left-3 top-3 z-10 rounded-full px-2.5 py-1 text-[11px] font-bold shadow-sm backdrop-blur",
-              outOfStock
-                ? "bg-rose-600/90 text-white"
-                : "bg-white/85 text-brand-deep",
-            )}
-          >
-            {outOfStock ? "Out of stock" : product.badge}
-          </span>
-        )}
+        {/* Discount / product badge */}
+        <div className="pointer-events-none absolute left-3 top-3 z-10 flex max-w-[calc(100%-3.75rem)] flex-wrap gap-1.5">
+          {discounted ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-rose-500 px-2.5 py-1 text-[11px] font-extrabold text-white shadow-lg shadow-rose-500/25">
+              <BadgePercent className="size-3.5" />
+              {discountPercent}% off
+            </span>
+          ) : product.badge ? (
+            <span className="rounded-full bg-white/85 px-2.5 py-1 text-[11px] font-bold text-brand-deep shadow-sm backdrop-blur">
+              {product.badge}
+            </span>
+          ) : null}
+          {outOfStock && (
+            <span className="rounded-full bg-rose-600/90 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm backdrop-blur">
+              Sold out
+            </span>
+          )}
+        </div>
 
+        {/* Favorite */}
         <motion.button
           type="button"
           onClick={() => setSaved((value) => !value)}
           whileHover={{ scale: 1.12 }}
           whileTap={{ scale: 0.9 }}
           transition={{ type: "spring", stiffness: 420, damping: 22 }}
-          aria-label={saved ? `Remove ${product.name} from favorites` : `Save ${product.name} to favorites`}
+          aria-label={
+            saved
+              ? `Remove ${product.name} from favorites`
+              : `Save ${product.name} to favorites`
+          }
           aria-pressed={saved}
           className={cn(
             "absolute right-3 top-3 z-10 grid size-8 place-items-center rounded-full bg-white/85 shadow-sm backdrop-blur transition-colors",
-            saved ? "text-rose-500" : "text-muted-foreground hover:text-rose-500",
+            saved
+              ? "text-rose-500"
+              : "text-muted-foreground hover:text-rose-500",
           )}
         >
           <Heart className={cn("size-4", saved && "fill-current")} />
         </motion.button>
+
+        {/* Store ribbon */}
+        {product.storeName && (
+          <span
+            title={product.storeName}
+            className="pointer-events-none absolute bottom-3 left-3 z-10 inline-flex max-w-[62%] items-center gap-1.5 rounded-full bg-white/85 px-2.5 py-1 text-[10px] font-bold text-brand-deep shadow-sm backdrop-blur"
+          >
+            <Store className="size-3 shrink-0 text-primary" />
+            <span className="truncate">{product.storeName}</span>
+          </span>
+        )}
+
+        {/* Rating */}
+        <span className="pointer-events-none absolute bottom-3 right-3 z-10 inline-flex items-center gap-1 rounded-full bg-brand-deep/85 px-2.5 py-1 text-[10px] font-bold text-white shadow-sm backdrop-blur">
+          <Star className="size-3 fill-amber-400 text-amber-400" />
+          {product.rating > 0 ? product.rating.toFixed(1) : "New"}
+        </span>
       </div>
 
-      <div className="flex flex-1 flex-col px-1 pb-1 pt-4">
-        <div className="flex items-center justify-between gap-2">
-          <p className="truncate text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-            {product.category}
-          </p>
-          <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-foreground/80">
-            <Star className="size-3.5 fill-amber-400 text-amber-400" />
-            {product.rating > 0 ? product.rating.toFixed(1) : "New"}
+      {/* ------------------------------ Body ------------------------------- */}
+      <div className="flex flex-1 flex-col px-1 pb-1 pt-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-secondary/80 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.06em] text-brand-deep">
+            <span className="text-xs leading-none">{product.emoji}</span>
+            <span className="truncate">{product.category}</span>
+          </span>
+          <span
+            className={cn(
+              "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-extrabold",
+              availability.chip,
+            )}
+          >
+            <span className={cn("size-1.5 rounded-full", availability.dot)} />
+            {availability.label}
           </span>
         </div>
 
-        {product.storeName && (
-          <p className="mt-1.5 flex items-center gap-1 truncate text-[11px] font-semibold text-primary">
-            <Store className="size-3 shrink-0" />
-            <span className="truncate">{product.storeName}</span>
-          </p>
-        )}
-
-        <h3 className="mt-1.5 text-base font-bold tracking-tight text-brand-deep">
+        <h3 className="mt-2.5 line-clamp-2 min-h-11 text-[15px] font-extrabold leading-snug tracking-tight text-brand-deep">
           <Link
             href={`/product/${product.id}`}
             className="outline-none transition-colors hover:text-primary focus-visible:text-primary focus-visible:underline"
@@ -143,51 +239,75 @@ export function ProductCard({
             {product.name}
           </Link>
         </h3>
-        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-          {product.description}
+
+        <p className="mt-1.5 flex items-start gap-1.5 text-[11px] font-semibold text-muted-foreground">
+          <Package className="mt-0.5 size-3.5 shrink-0 text-primary" />
+          <span className="line-clamp-2" title={product.unit}>
+            Unit:{" "}
+            <span className="font-bold text-foreground/80">
+              {product.unit}
+            </span>
+          </span>
         </p>
 
-        <div className="mt-4 flex items-end justify-between gap-3 pt-1">
-          <div>
-            <div className="flex flex-wrap items-baseline gap-x-1.5">
-              <p className="text-lg font-extrabold tracking-tight text-brand-deep">
-                {formatPrice(unitPrice)}
-              </p>
+        {/* Price + discount */}
+        <div className="mt-3.5 flex flex-wrap items-end justify-between gap-x-2 gap-y-1 border-t border-dashed border-border/70 pt-3">
+          <div className="min-w-0">
+            <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
+              {discounted ? "Discounted price" : "Regular price"}
+            </p>
+            <div className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+              <span className="text-xl font-extrabold tracking-tight text-brand-deep">
+                {formatPrice(payablePrice)}
+              </span>
               {discounted && (
                 <span className="text-xs font-semibold text-muted-foreground line-through">
                   {formatPrice(originalPrice)}
                 </span>
               )}
             </div>
-            <p className="text-[11px] font-medium text-muted-foreground">
-              per {product.unit}
-              {lowStock !== null && (
-                <span className="font-bold text-amber-600">
-                  {" "}
-                  · Only {lowStock} left
-                </span>
-              )}
-            </p>
           </div>
+
+          {discounted ? (
+            <span className="mb-0.5 inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-500/10 px-2.5 py-1 text-[10px] font-extrabold text-rose-600">
+              <BadgePercent className="size-3" />
+              Save {formatPrice(savings)}
+            </span>
+          ) : (
+            <span className="mb-0.5 inline-flex shrink-0 items-center rounded-full bg-secondary px-2.5 py-1 text-[10px] font-bold text-muted-foreground">
+              No discount
+            </span>
+          )}
+        </div>
+
+        {/* Actions */}
+        <div className="mt-auto grid grid-cols-2 gap-2 pt-3.5">
+          <Link
+            href={`/product/${product.id}`}
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-border bg-background px-3 text-xs font-bold text-brand-deep transition-all hover:border-primary/40 hover:bg-secondary hover:shadow-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/15"
+          >
+            <Eye className="size-3.5 shrink-0 text-primary" />
+            View Details
+          </Link>
 
           <motion.button
             type="button"
             onClick={handleAdd}
             disabled={outOfStock}
-            whileHover={outOfStock ? undefined : { scale: 1.04 }}
-            whileTap={outOfStock ? undefined : { scale: 0.95 }}
+            whileHover={outOfStock ? undefined : { scale: 1.03 }}
+            whileTap={outOfStock ? undefined : { scale: 0.96 }}
             transition={{ type: "spring", stiffness: 420, damping: 24 }}
             className={cn(
-              "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-bold transition-colors active:scale-95",
+              "inline-flex h-10 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-extrabold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20",
               outOfStock
                 ? "cursor-not-allowed bg-muted text-muted-foreground"
                 : added
-                  ? "bg-primary text-white"
+                  ? "bg-primary text-white shadow-md shadow-emerald-950/15"
                   : "bg-brand-deep text-white hover:bg-primary hover:shadow-lg hover:shadow-primary/25",
             )}
           >
             {outOfStock ? (
-              "Sold out"
+              "Sold Out"
             ) : added ? (
               <>
                 <Check className="size-4" />
@@ -195,8 +315,8 @@ export function ProductCard({
               </>
             ) : (
               <>
-                <Plus className="size-4" />
-                Add
+                <ShoppingBag className="size-4" />
+                Add to Cart
               </>
             )}
           </motion.button>
