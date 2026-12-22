@@ -9,8 +9,10 @@ import {
   Sprout,
   Truck,
 } from "lucide-react";
+import { AnimatedLink } from "@/components/animated-link";
 import { HeroSlider } from "@/components/hero-slider";
 import { ProductCard } from "@/components/product-card";
+import { Reveal } from "@/components/reveal";
 import { categories, products } from "@/lib/products";
 
 const features = [
@@ -77,7 +79,7 @@ export default function Home() {
         id="categories"
         className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8 lg:py-24"
       >
-        <div className="mx-auto max-w-2xl text-center">
+        <Reveal className="mx-auto max-w-2xl text-center">
           <span className="text-xs font-bold uppercase tracking-[0.2em] text-primary">
             Explore the aisles
           </span>
@@ -88,32 +90,33 @@ export default function Home() {
             From crisp greens to warm sourdough, discover curated collections
             stocked fresh every single morning.
           </p>
-        </div>
+        </Reveal>
 
         <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {categories.map((category) => (
-            <Link
-              key={category.name}
-              href="/shop"
-              className="group flex items-center gap-4 rounded-3xl border border-border/70 bg-card p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-xl hover:shadow-emerald-950/10"
-            >
-              <span
-                className={`grid size-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br ${category.tint} text-3xl transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-3`}
+          {categories.map((category, index) => (
+            <Reveal key={category.name} delay={index * 0.06} className="h-full">
+              <Link
+                href="/shop"
+                className="group flex h-full items-center gap-4 rounded-3xl border border-border/70 bg-card p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-xl hover:shadow-emerald-950/10"
               >
-                {category.emoji}
-              </span>
-              <div className="min-w-0 flex-1">
-                <h3 className="text-base font-bold text-brand-deep">
-                  {category.name}
-                </h3>
-                <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-                  {category.description}
-                </p>
-              </div>
-              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary text-primary transition-all group-hover:bg-primary group-hover:text-white">
-                <ArrowUpRight className="size-4" />
-              </span>
-            </Link>
+                <span
+                  className={`grid size-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br ${category.tint} text-3xl transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-3`}
+                >
+                  {category.emoji}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-base font-bold text-brand-deep">
+                    {category.name}
+                  </h3>
+                  <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                    {category.description}
+                  </p>
+                </div>
+                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary text-primary transition-all group-hover:bg-primary group-hover:text-white">
+                  <ArrowUpRight className="size-4" />
+                </span>
+              </Link>
+            </Reveal>
           ))}
         </div>
       </section>
@@ -124,7 +127,7 @@ export default function Home() {
         className="relative border-y border-border/70 bg-gradient-to-b from-secondary/50 via-background to-background py-16 sm:py-20 lg:py-24"
       >
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+          <Reveal className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
             <div className="max-w-xl">
               <span className="text-xs font-bold uppercase tracking-[0.2em] text-primary">
                 Picked this morning
@@ -144,11 +147,13 @@ export default function Home() {
               View all products
               <ArrowRight className="size-4 text-primary transition-transform group-hover:translate-x-0.5" />
             </Link>
-          </div>
+          </Reveal>
 
           <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {featured.map((product) => (
-              <ProductCard key={product.id} product={product} />
+            {featured.map((product, index) => (
+              <Reveal key={product.id} delay={(index % 4) * 0.06} className="h-full">
+                <ProductCard product={product} className="h-full" />
+              </Reveal>
             ))}
           </div>
         </div>
@@ -159,7 +164,7 @@ export default function Home() {
         id="why-us"
         className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8 lg:py-24"
       >
-        <div className="mx-auto max-w-2xl text-center">
+        <Reveal className="mx-auto max-w-2xl text-center">
           <span className="text-xs font-bold uppercase tracking-[0.2em] text-primary">
             Why GreenBasket
           </span>
@@ -170,24 +175,23 @@ export default function Home() {
             We built GreenBasket to make eating well effortless — and to make
             sure the people who grow our food get a fair, honest deal.
           </p>
-        </div>
+        </Reveal>
 
         <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {features.map((feature) => (
-            <div
-              key={feature.title}
-              className="rounded-3xl border border-border/70 bg-card p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-xl hover:shadow-emerald-950/10"
-            >
-              <span className="grid size-11 place-items-center rounded-xl bg-primary/10 text-primary">
-                <feature.icon className="size-5" />
-              </span>
-              <h3 className="mt-4 text-base font-bold text-brand-deep">
-                {feature.title}
-              </h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-                {feature.description}
-              </p>
-            </div>
+          {features.map((feature, index) => (
+            <Reveal key={feature.title} delay={index * 0.06} className="h-full">
+              <div className="h-full rounded-3xl border border-border/70 bg-card p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-xl hover:shadow-emerald-950/10">
+                <span className="grid size-11 place-items-center rounded-xl bg-primary/10 text-primary">
+                  <feature.icon className="size-5" />
+                </span>
+                <h3 className="mt-4 text-base font-bold text-brand-deep">
+                  {feature.title}
+                </h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                  {feature.description}
+                </p>
+              </div>
+            </Reveal>
           ))}
         </div>
       </section>
@@ -198,7 +202,7 @@ export default function Home() {
         className="border-t border-border/70 bg-gradient-to-b from-secondary/50 to-background py-16 sm:py-20 lg:py-24"
       >
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-2xl text-center">
+          <Reveal className="mx-auto max-w-2xl text-center">
             <span className="text-xs font-bold uppercase tracking-[0.2em] text-primary">
               Simple by design
             </span>
@@ -209,45 +213,44 @@ export default function Home() {
               No queues, no wilted lettuce, no stress. Just fresh food exactly
               when you need it — in three easy steps.
             </p>
-          </div>
+          </Reveal>
 
           <div className="relative mt-12 grid gap-5 md:grid-cols-3">
             <div
               aria-hidden
               className="absolute left-[16%] right-[16%] top-14 hidden border-t-2 border-dashed border-primary/20 md:block"
             />
-            {steps.map((step) => (
-              <div
-                key={step.number}
-                className="relative rounded-3xl border border-border/70 bg-card p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-emerald-950/10"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary">
-                    <step.icon className="size-5" />
-                  </span>
-                  <span className="text-4xl font-extrabold tracking-tight text-primary/15">
-                    {step.number}
-                  </span>
+            {steps.map((step, index) => (
+              <Reveal key={step.number} delay={index * 0.08} className="h-full">
+                <div className="relative h-full rounded-3xl border border-border/70 bg-card p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-emerald-950/10">
+                  <div className="flex items-center justify-between">
+                    <span className="grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary">
+                      <step.icon className="size-5" />
+                    </span>
+                    <span className="text-4xl font-extrabold tracking-tight text-primary/15">
+                      {step.number}
+                    </span>
+                  </div>
+                  <h3 className="mt-5 text-lg font-bold text-brand-deep">
+                    {step.title}
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                    {step.description}
+                  </p>
                 </div>
-                <h3 className="mt-5 text-lg font-bold text-brand-deep">
-                  {step.title}
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                  {step.description}
-                </p>
-              </div>
+              </Reveal>
             ))}
           </div>
 
-          <div className="mt-10 flex justify-center">
-            <Link
+          <Reveal className="mt-10 flex justify-center" delay={0.1}>
+            <AnimatedLink
               href="/shop"
-              className="group inline-flex h-12 items-center gap-2 rounded-full bg-brand-deep px-6 text-sm font-bold text-white shadow-xl shadow-emerald-950/15 transition-all hover:-translate-y-0.5 hover:bg-primary"
+              className="group inline-flex h-12 items-center gap-2 rounded-full bg-brand-deep px-6 text-sm font-bold text-white shadow-xl shadow-emerald-950/15 transition-colors hover:bg-primary"
             >
               Start your first basket
               <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
-            </Link>
-          </div>
+            </AnimatedLink>
+          </Reveal>
         </div>
       </section>
     </div>

@@ -3,18 +3,24 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { motion } from "motion/react";
 import {
   ArrowRight,
-  CircleAlert,
+  Check,
   Eye,
   EyeOff,
+  Image as ImageIcon,
   Loader2,
   Lock,
   Mail,
+  Store,
   UserRound,
+  X,
 } from "lucide-react";
 import { AuthShell } from "@/components/auth-shell";
+import { useToast } from "@/components/toast-provider";
 import { authClient } from "@/lib/auth-client";
+import { cn } from "@/lib/utils";
 
 function GoogleIcon() {
   return (
@@ -39,33 +45,87 @@ function GoogleIcon() {
   );
 }
 
+type FormErrors = {
+  name?: string;
+  email?: string;
+  photoUrl?: string;
+  password?: string;
+};
+
+const roleOptions = [
+  {
+    value: "customer" as const,
+    label: "Normal User",
+    description: "Shop fresh groceries and track orders",
+    icon: UserRound,
+  },
+  {
+    value: "seller" as const,
+    label: "Store Manager",
+    description: "Manage a store and sell on GreenBasket",
+    icon: Store,
+  },
+];
+
 export default function RegisterPage() {
   const router = useRouter();
+  const { toast } = useToast();
+
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [photoUrl, setPhotoUrl] = useState("");
   const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
+  const [role, setRole] = useState<"customer" | "seller">("customer");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [errors, setErrors] = useState<FormErrors>({});
+
+  const passwordRules = [
+    { label: "At least 6 characters", valid: password.length >= 6 },
+    { label: "One uppercase letter", valid: /[A-Z]/.test(password) },
+    { label: "One lowercase letter", valid: /[a-z]/.test(password) },
+  ];
+  const passwordIsValid = passwordRules.every((rule) => rule.valid);
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setError("");
+
+    const nextErrors: FormErrors = {};
 
     if (name.trim().length < 2) {
-      setError("Please enter your full name.");
-      return;
+      nextErrors.name = "Please enter your full name.";
     }
 
-    if (password.length < 8) {
-      setError("Your password must be at least 8 characters long.");
-      return;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      nextErrors.email = "Please enter a valid email address.";
     }
 
-    if (password !== confirmPassword) {
-      setError("Passwords do not match. Please try again.");
+    if (photoUrl.trim()) {
+      try {
+        const url = new URL(photoUrl.trim());
+        if (url.protocol !== "http:" && url.protocol !== "https:") {
+          throw new Error("Invalid protocol");
+        }
+      } catch {
+        nextErrors.photoUrl =
+          "Please enter a valid photo URL starting with http:// or https://.";
+      }
+    }
+
+    if (!passwordIsValid) {
+      nextErrors.password =
+        "Password must be at least 6 characters and contain one uppercase and one lowercase letter.";
+    }
+
+    setErrors(nextErrors);
+
+    if (Object.keys(nextErrors).length > 0) {
+      toast({
+        variant: "error",
+        title: "Please fix the form",
+        description: "Some fields need your attention before you can register.",
+      });
       return;
     }
 
@@ -76,27 +136,45 @@ export default function RegisterPage() {
         name: name.trim(),
         email: email.trim(),
         password,
+        image: photoUrl.trim() || undefined,
+        role,
       });
 
       if (authError) {
-        setError(
-          authError.message ||
+        toast({
+          variant: "error",
+          title: "Registration failed",
+          description:
+            authError.message ||
             "Unable to create your account. Please try again.",
-        );
+        });
         return;
       }
 
-      router.push("/dashboard");
+      // Sign-up creates a session automatically, so clear it before sending
+      // the user to the login page.
+      await authClient.signOut().catch(() => undefined);
+
+      toast({
+        variant: "success",
+        title: "Account created!",
+        description: "Please sign in with your new credentials.",
+      });
+
+      router.push("/login");
       router.refresh();
     } catch {
-      setError("Something went wrong while creating your account.");
+      toast({
+        variant: "error",
+        title: "Registration failed",
+        description: "Something went wrong while creating your account.",
+      });
     } finally {
       setLoading(false);
     }
   };
 
   const handleGoogle = async () => {
-    setError("");
     setGoogleLoading(true);
     try {
       const { error: authError } = await authClient.signIn.social({
@@ -104,11 +182,19 @@ export default function RegisterPage() {
         callbackURL: "/dashboard",
       });
       if (authError) {
-        setError(authError.message || "Google sign-up is unavailable right now.");
+        toast({
+          variant: "error",
+          title: "Google sign-up failed",
+          description: authError.message || "Google sign-up is unavailable right now.",
+        });
         setGoogleLoading(false);
       }
     } catch {
-      setError("Google sign-up is unavailable right now.");
+      toast({
+        variant: "error",
+        title: "Google sign-up failed",
+        description: "Google sign-up is unavailable right now.",
+      });
       setGoogleLoading(false);
     }
   };
@@ -124,25 +210,15 @@ export default function RegisterPage() {
             href="/login"
             className="font-bold text-primary transition-colors hover:text-brand-deep"
           >
-            Sign in
+            Login
           </Link>
         </p>
       }
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
-        {error && (
-          <div
-            role="alert"
-            className="flex items-start gap-2.5 rounded-xl border border-destructive/20 bg-destructive/10 px-3.5 py-3 text-sm text-destructive"
-          >
-            <CircleAlert className="mt-0.5 size-4 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
-
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <div className="space-y-1.5">
           <label htmlFor="register-name" className="text-sm font-semibold text-brand-deep">
-            Full name
+            Name
           </label>
           <div className="relative">
             <UserRound className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground" />
@@ -152,16 +228,28 @@ export default function RegisterPage() {
               required
               autoComplete="name"
               value={name}
-              onChange={(event) => setName(event.target.value)}
+              onChange={(event) => {
+                setName(event.target.value);
+                if (errors.name) setErrors((prev) => ({ ...prev, name: undefined }));
+              }}
               placeholder="Jamie Green"
-              className="h-12 w-full rounded-xl border border-border bg-background pl-11 pr-4 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
+              aria-invalid={Boolean(errors.name)}
+              className={cn(
+                "h-12 w-full rounded-xl border bg-background pl-11 pr-4 text-sm outline-none transition focus:ring-4",
+                errors.name
+                  ? "border-destructive focus:border-destructive focus:ring-destructive/10"
+                  : "border-border focus:border-primary focus:ring-primary/10",
+              )}
             />
           </div>
+          {errors.name && (
+            <p className="text-xs font-medium text-destructive">{errors.name}</p>
+          )}
         </div>
 
         <div className="space-y-1.5">
           <label htmlFor="register-email" className="text-sm font-semibold text-brand-deep">
-            Email address
+            Email
           </label>
           <div className="relative">
             <Mail className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground" />
@@ -171,11 +259,53 @@ export default function RegisterPage() {
               required
               autoComplete="email"
               value={email}
-              onChange={(event) => setEmail(event.target.value)}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }));
+              }}
               placeholder="you@example.com"
-              className="h-12 w-full rounded-xl border border-border bg-background pl-11 pr-4 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
+              aria-invalid={Boolean(errors.email)}
+              className={cn(
+                "h-12 w-full rounded-xl border bg-background pl-11 pr-4 text-sm outline-none transition focus:ring-4",
+                errors.email
+                  ? "border-destructive focus:border-destructive focus:ring-destructive/10"
+                  : "border-border focus:border-primary focus:ring-primary/10",
+              )}
             />
           </div>
+          {errors.email && (
+            <p className="text-xs font-medium text-destructive">{errors.email}</p>
+          )}
+        </div>
+
+        <div className="space-y-1.5">
+          <label htmlFor="register-photo" className="text-sm font-semibold text-brand-deep">
+            Photo URL <span className="font-normal text-muted-foreground">(optional)</span>
+          </label>
+          <div className="relative">
+            <ImageIcon className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground" />
+            <input
+              id="register-photo"
+              type="url"
+              autoComplete="photo"
+              value={photoUrl}
+              onChange={(event) => {
+                setPhotoUrl(event.target.value);
+                if (errors.photoUrl) setErrors((prev) => ({ ...prev, photoUrl: undefined }));
+              }}
+              placeholder="https://example.com/avatar.jpg"
+              aria-invalid={Boolean(errors.photoUrl)}
+              className={cn(
+                "h-12 w-full rounded-xl border bg-background pl-11 pr-4 text-sm outline-none transition focus:ring-4",
+                errors.photoUrl
+                  ? "border-destructive focus:border-destructive focus:ring-destructive/10"
+                  : "border-border focus:border-primary focus:ring-primary/10",
+              )}
+            />
+          </div>
+          {errors.photoUrl && (
+            <p className="text-xs font-medium text-destructive">{errors.photoUrl}</p>
+          )}
         </div>
 
         <div className="space-y-1.5">
@@ -188,12 +318,22 @@ export default function RegisterPage() {
               id="register-password"
               type={showPassword ? "text" : "password"}
               required
-              minLength={8}
+              minLength={6}
               autoComplete="new-password"
               value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              placeholder="At least 8 characters"
-              className="h-12 w-full rounded-xl border border-border bg-background pl-11 pr-12 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
+              onChange={(event) => {
+                setPassword(event.target.value);
+                if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }));
+              }}
+              placeholder="Create a strong password"
+              aria-invalid={Boolean(errors.password)}
+              aria-describedby="password-rules"
+              className={cn(
+                "h-12 w-full rounded-xl border bg-background pl-11 pr-12 text-sm outline-none transition focus:ring-4",
+                errors.password
+                  ? "border-destructive focus:border-destructive focus:ring-destructive/10"
+                  : "border-border focus:border-primary focus:ring-primary/10",
+              )}
             />
             <button
               type="button"
@@ -208,31 +348,89 @@ export default function RegisterPage() {
               )}
             </button>
           </div>
+
+          <ul id="password-rules" className="grid gap-1.5 pt-1 sm:grid-cols-2">
+            {passwordRules.map((rule) => (
+              <li
+                key={rule.label}
+                className={cn(
+                  "flex items-center gap-1.5 text-[11px] font-semibold transition-colors",
+                  rule.valid ? "text-primary" : "text-muted-foreground",
+                )}
+              >
+                {rule.valid ? (
+                  <Check className="size-3.5" />
+                ) : (
+                  <X className="size-3.5 opacity-60" />
+                )}
+                {rule.label}
+              </li>
+            ))}
+          </ul>
+          {errors.password && (
+            <p className="text-xs font-medium text-destructive">{errors.password}</p>
+          )}
         </div>
 
         <div className="space-y-1.5">
-          <label htmlFor="register-confirm" className="text-sm font-semibold text-brand-deep">
-            Confirm password
-          </label>
-          <div className="relative">
-            <Lock className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground" />
-            <input
-              id="register-confirm"
-              type={showPassword ? "text" : "password"}
-              required
-              autoComplete="new-password"
-              value={confirmPassword}
-              onChange={(event) => setConfirmPassword(event.target.value)}
-              placeholder="Repeat your password"
-              className="h-12 w-full rounded-xl border border-border bg-background pl-11 pr-4 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
-            />
+          <span id="role-label" className="text-sm font-semibold text-brand-deep">
+            Role Selection
+          </span>
+          <div
+            role="radiogroup"
+            aria-labelledby="role-label"
+            className="grid gap-2.5 sm:grid-cols-2"
+          >
+            {roleOptions.map((option) => {
+              const selected = role === option.value;
+              return (
+                <motion.button
+                  key={option.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => setRole(option.value)}
+                  whileHover={{ y: -2 }}
+                  whileTap={{ scale: 0.98 }}
+                  transition={{ type: "spring", stiffness: 380, damping: 24 }}
+                  className={cn(
+                    "flex items-start gap-2.5 rounded-2xl border p-3.5 text-left transition-colors",
+                    selected
+                      ? "border-primary bg-primary/10 ring-2 ring-primary/20"
+                      : "border-border bg-background hover:border-primary/30 hover:bg-secondary/60",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "grid size-9 shrink-0 place-items-center rounded-xl",
+                      selected
+                        ? "bg-primary text-white"
+                        : "bg-secondary text-muted-foreground",
+                    )}
+                  >
+                    <option.icon className="size-4" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-bold text-brand-deep">
+                      {option.label}
+                    </span>
+                    <span className="mt-0.5 block text-[11px] leading-snug text-muted-foreground">
+                      {option.description}
+                    </span>
+                  </span>
+                </motion.button>
+              );
+            })}
           </div>
         </div>
 
-        <button
+        <motion.button
           type="submit"
           disabled={loading || googleLoading}
-          className="group inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-deep text-sm font-bold text-white shadow-lg shadow-emerald-950/15 transition-all hover:bg-primary hover:shadow-primary/25 disabled:cursor-not-allowed disabled:opacity-70"
+          whileHover={{ scale: 1.01 }}
+          whileTap={{ scale: 0.985 }}
+          transition={{ type: "spring", stiffness: 420, damping: 26 }}
+          className="group inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-deep text-sm font-bold text-white shadow-lg shadow-emerald-950/15 transition-colors hover:bg-primary disabled:cursor-not-allowed disabled:opacity-70"
         >
           {loading ? (
             <>
@@ -241,11 +439,11 @@ export default function RegisterPage() {
             </>
           ) : (
             <>
-              Create account
+              Register
               <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
             </>
           )}
-        </button>
+        </motion.button>
       </form>
 
       <div className="my-5 flex items-center gap-3">
@@ -256,10 +454,13 @@ export default function RegisterPage() {
         <span className="h-px flex-1 bg-border" />
       </div>
 
-      <button
+      <motion.button
         type="button"
         onClick={handleGoogle}
         disabled={googleLoading || loading}
+        whileHover={{ scale: 1.01 }}
+        whileTap={{ scale: 0.985 }}
+        transition={{ type: "spring", stiffness: 420, damping: 26 }}
         className="inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-xl border border-border bg-card text-sm font-semibold text-foreground transition-colors hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-70"
       >
         {googleLoading ? (
@@ -268,12 +469,7 @@ export default function RegisterPage() {
           <GoogleIcon />
         )}
         Continue with Google
-      </button>
-
-      <p className="mt-5 text-center text-xs leading-relaxed text-muted-foreground">
-        By creating an account you agree to receive fresh deals and updates
-        from GreenBasket.
-      </p>
+      </motion.button>
     </AuthShell>
   );
 }

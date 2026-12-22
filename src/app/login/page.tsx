@@ -3,9 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { motion } from "motion/react";
 import {
+  ArrowLeft,
   ArrowRight,
-  CircleAlert,
   Eye,
   EyeOff,
   Loader2,
@@ -13,6 +14,7 @@ import {
   Mail,
 } from "lucide-react";
 import { AuthShell } from "@/components/auth-shell";
+import { useToast } from "@/components/toast-provider";
 import { authClient } from "@/lib/auth-client";
 
 function GoogleIcon() {
@@ -38,18 +40,28 @@ function GoogleIcon() {
   );
 }
 
+function getIntendedPath(fallback = "/dashboard") {
+  if (typeof window === "undefined") return fallback;
+  const next = new URLSearchParams(window.location.search).get("next");
+  if (next && next.startsWith("/") && !next.startsWith("//")) return next;
+  return fallback;
+}
+
 export default function LoginPage() {
   const router = useRouter();
+  const { toast } = useToast();
+
+  const [mode, setMode] = useState<"login" | "forgot">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [resetEmail, setResetEmail] = useState("");
+  const [resetLoading, setResetLoading] = useState(false);
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setError("");
     setLoading(true);
 
     try {
@@ -59,39 +71,172 @@ export default function LoginPage() {
       });
 
       if (authError) {
-        setError(
-          authError.message ||
-            "Unable to sign in. Please check your details and try again.",
-        );
+        toast({
+          variant: "error",
+          title: "Login failed",
+          description:
+            authError.message ||
+            "Invalid email or password. Please check your details and try again.",
+        });
         return;
       }
 
-      router.push("/dashboard");
+      // All roles share /dashboard, which renders a role-specific view:
+      // customer (Normal User), seller (Store Manager) or admin.
+      const destination = getIntendedPath("/dashboard");
+
+      toast({
+        variant: "success",
+        title: "Welcome back!",
+        description: "You are signed in successfully.",
+      });
+
+      router.push(destination);
       router.refresh();
     } catch {
-      setError("Something went wrong while signing in. Please try again.");
+      toast({
+        variant: "error",
+        title: "Login failed",
+        description: "Something went wrong while signing in. Please try again.",
+      });
     } finally {
       setLoading(false);
     }
   };
 
+  const handleForgotPassword = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setResetLoading(true);
+
+    try {
+      const { error: resetError } = await authClient.requestPasswordReset({
+        email: resetEmail.trim(),
+        redirectTo: `${window.location.origin}/reset-password`,
+      });
+
+      if (resetError) {
+        toast({
+          variant: "error",
+          title: "Could not send reset link",
+          description: resetError.message || "Please try again in a moment.",
+        });
+        return;
+      }
+
+      toast({
+        variant: "success",
+        title: "Check your inbox",
+        description:
+          "If an account exists for that email, a password reset link is on its way.",
+      });
+      setMode("login");
+    } catch {
+      toast({
+        variant: "error",
+        title: "Could not send reset link",
+        description: "Something went wrong. Please try again.",
+      });
+    } finally {
+      setResetLoading(false);
+    }
+  };
+
   const handleGoogle = async () => {
-    setError("");
     setGoogleLoading(true);
     try {
       const { error: authError } = await authClient.signIn.social({
         provider: "google",
-        callbackURL: "/dashboard",
+        callbackURL: getIntendedPath("/dashboard"),
       });
       if (authError) {
-        setError(authError.message || "Google sign-in is unavailable right now.");
+        toast({
+          variant: "error",
+          title: "Google sign-in failed",
+          description: authError.message || "Google sign-in is unavailable right now.",
+        });
         setGoogleLoading(false);
       }
     } catch {
-      setError("Google sign-in is unavailable right now.");
+      toast({
+        variant: "error",
+        title: "Google sign-in failed",
+        description: "Google sign-in is unavailable right now.",
+      });
       setGoogleLoading(false);
     }
   };
+
+  if (mode === "forgot") {
+    return (
+      <AuthShell
+        title="Forgot Password?"
+        subtitle="Enter the email linked to your GreenBasket account and we will send you a secure reset link."
+        footer={
+          <p>
+            Remembered your password?{" "}
+            <button
+              type="button"
+              onClick={() => setMode("login")}
+              className="font-bold text-primary transition-colors hover:text-brand-deep"
+            >
+              Back to login
+            </button>
+          </p>
+        }
+      >
+        <form onSubmit={handleForgotPassword} className="space-y-4">
+          <div className="space-y-1.5">
+            <label htmlFor="forgot-email" className="text-sm font-semibold text-brand-deep">
+              Email address
+            </label>
+            <div className="relative">
+              <Mail className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground" />
+              <input
+                id="forgot-email"
+                type="email"
+                required
+                autoComplete="email"
+                value={resetEmail}
+                onChange={(event) => setResetEmail(event.target.value)}
+                placeholder="you@example.com"
+                className="h-12 w-full rounded-xl border border-border bg-background pl-11 pr-4 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
+              />
+            </div>
+          </div>
+
+          <motion.button
+            type="submit"
+            disabled={resetLoading}
+            whileHover={{ scale: 1.01 }}
+            whileTap={{ scale: 0.985 }}
+            transition={{ type: "spring", stiffness: 420, damping: 26 }}
+            className="group inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-deep text-sm font-bold text-white shadow-lg shadow-emerald-950/15 transition-colors hover:bg-primary disabled:cursor-not-allowed disabled:opacity-70"
+          >
+            {resetLoading ? (
+              <>
+                <Loader2 className="size-4 animate-spin" />
+                Sending reset link...
+              </>
+            ) : (
+              <>
+                Send reset link
+                <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+              </>
+            )}
+          </motion.button>
+
+          <button
+            type="button"
+            onClick={() => setMode("login")}
+            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-card text-sm font-semibold text-foreground transition-colors hover:bg-secondary"
+          >
+            <ArrowLeft className="size-4" />
+            Back to login
+          </button>
+        </form>
+      </AuthShell>
+    );
+  }
 
   return (
     <AuthShell
@@ -110,19 +255,9 @@ export default function LoginPage() {
       }
     >
       <form onSubmit={handleSubmit} className="space-y-4">
-        {error && (
-          <div
-            role="alert"
-            className="flex items-start gap-2.5 rounded-xl border border-destructive/20 bg-destructive/10 px-3.5 py-3 text-sm text-destructive"
-          >
-            <CircleAlert className="mt-0.5 size-4 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
-
         <div className="space-y-1.5">
           <label htmlFor="login-email" className="text-sm font-semibold text-brand-deep">
-            Email address
+            Email
           </label>
           <div className="relative">
             <Mail className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground" />
@@ -140,9 +275,21 @@ export default function LoginPage() {
         </div>
 
         <div className="space-y-1.5">
-          <label htmlFor="login-password" className="text-sm font-semibold text-brand-deep">
-            Password
-          </label>
+          <div className="flex items-center justify-between">
+            <label htmlFor="login-password" className="text-sm font-semibold text-brand-deep">
+              Password
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                setResetEmail(email);
+                setMode("forgot");
+              }}
+              className="text-xs font-bold text-primary transition-colors hover:text-brand-deep"
+            >
+              Forgot Password?
+            </button>
+          </div>
           <div className="relative">
             <Lock className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground" />
             <input
@@ -170,10 +317,13 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <button
+        <motion.button
           type="submit"
           disabled={loading || googleLoading}
-          className="group inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-deep text-sm font-bold text-white shadow-lg shadow-emerald-950/15 transition-all hover:bg-primary hover:shadow-primary/25 disabled:cursor-not-allowed disabled:opacity-70"
+          whileHover={{ scale: 1.01 }}
+          whileTap={{ scale: 0.985 }}
+          transition={{ type: "spring", stiffness: 420, damping: 26 }}
+          className="group inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-deep text-sm font-bold text-white shadow-lg shadow-emerald-950/15 transition-colors hover:bg-primary disabled:cursor-not-allowed disabled:opacity-70"
         >
           {loading ? (
             <>
@@ -182,11 +332,11 @@ export default function LoginPage() {
             </>
           ) : (
             <>
-              Sign in
+              Login
               <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
             </>
           )}
-        </button>
+        </motion.button>
       </form>
 
       <div className="my-5 flex items-center gap-3">
@@ -197,10 +347,13 @@ export default function LoginPage() {
         <span className="h-px flex-1 bg-border" />
       </div>
 
-      <button
+      <motion.button
         type="button"
         onClick={handleGoogle}
         disabled={googleLoading || loading}
+        whileHover={{ scale: 1.01 }}
+        whileTap={{ scale: 0.985 }}
+        transition={{ type: "spring", stiffness: 420, damping: 26 }}
         className="inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-xl border border-border bg-card text-sm font-semibold text-foreground transition-colors hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-70"
       >
         {googleLoading ? (
@@ -209,7 +362,7 @@ export default function LoginPage() {
           <GoogleIcon />
         )}
         Continue with Google
-      </button>
+      </motion.button>
     </AuthShell>
   );
 }

@@ -1,8 +1,8 @@
 export type UserRole = "customer" | "seller" | "admin";
 
 export const roleLabels: Record<UserRole, string> = {
-  customer: "Customer",
-  seller: "Seller",
+  customer: "Normal User",
+  seller: "Store Manager",
   admin: "Admin",
 };
 

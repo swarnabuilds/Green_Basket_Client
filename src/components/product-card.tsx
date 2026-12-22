@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { motion } from "motion/react";
 import { Check, Heart, Plus, Star } from "lucide-react";
 import { addToCart } from "@/lib/cart-store";
 import { formatPrice } from "@/lib/format";
@@ -27,9 +28,11 @@ export function ProductCard({
   };
 
   return (
-    <article
+    <motion.article
+      whileHover={{ y: -6 }}
+      transition={{ type: "spring", stiffness: 320, damping: 24 }}
       className={cn(
-        "group relative flex h-full flex-col overflow-hidden rounded-3xl border border-border/70 bg-card p-3 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-xl hover:shadow-emerald-950/10",
+        "group relative flex h-full flex-col overflow-hidden rounded-3xl border border-border/70 bg-card p-3 shadow-sm transition-shadow duration-300 hover:border-primary/30 hover:shadow-xl hover:shadow-emerald-950/10",
         className,
       )}
     >
@@ -49,18 +52,21 @@ export function ProductCard({
           </span>
         )}
 
-        <button
+        <motion.button
           type="button"
           onClick={() => setSaved((value) => !value)}
+          whileHover={{ scale: 1.12 }}
+          whileTap={{ scale: 0.9 }}
+          transition={{ type: "spring", stiffness: 420, damping: 22 }}
           aria-label={saved ? `Remove ${product.name} from favorites` : `Save ${product.name} to favorites`}
           aria-pressed={saved}
           className={cn(
-            "absolute right-3 top-3 grid size-8 place-items-center rounded-full bg-white/85 shadow-sm backdrop-blur transition-all hover:scale-110",
+            "absolute right-3 top-3 grid size-8 place-items-center rounded-full bg-white/85 shadow-sm backdrop-blur transition-colors",
             saved ? "text-rose-500" : "text-muted-foreground hover:text-rose-500",
           )}
         >
           <Heart className={cn("size-4", saved && "fill-current")} />
-        </button>
+        </motion.button>
       </div>
 
       <div className="flex flex-1 flex-col px-1 pb-1 pt-4">
@@ -91,11 +97,14 @@ export function ProductCard({
             </p>
           </div>
 
-          <button
+          <motion.button
             type="button"
             onClick={handleAdd}
+            whileHover={{ scale: 1.04 }}
+            whileTap={{ scale: 0.95 }}
+            transition={{ type: "spring", stiffness: 420, damping: 24 }}
             className={cn(
-              "inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-sm font-bold transition-all active:scale-95",
+              "inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-sm font-bold transition-colors active:scale-95",
               added
                 ? "bg-primary text-white"
                 : "bg-brand-deep text-white hover:bg-primary hover:shadow-lg hover:shadow-primary/25",
@@ -112,9 +121,9 @@ export function ProductCard({
                 Add
               </>
             )}
-          </button>
+          </motion.button>
         </div>
       </div>
-    </article>
+    </motion.article>
   );
 }

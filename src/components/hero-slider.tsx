@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import { motion } from "motion/react";
 import {
   ArrowRight,
   ChevronLeft,
@@ -10,6 +10,7 @@ import {
   Star,
   Truck,
 } from "lucide-react";
+import { AnimatedLink } from "@/components/animated-link";
 import { cn } from "@/lib/utils";
 
 const SLIDE_DURATION = 6500;
@@ -162,7 +163,12 @@ export function HeroSlider() {
         />
 
         <div className="relative grid items-center gap-10 lg:grid-cols-[1.05fr_1fr] lg:gap-12">
-          <div key={`copy-${active}`} className="animate-fade-up">
+          <motion.div
+            key={`copy-${active}`}
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+          >
             <span
               className={cn(
                 "inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-bold backdrop-blur",
@@ -184,13 +190,13 @@ export function HeroSlider() {
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Link
+              <AnimatedLink
                 href="/shop"
-                className="group inline-flex h-12 items-center justify-center gap-2 rounded-full bg-brand-deep px-6 text-sm font-bold text-white shadow-xl shadow-emerald-950/20 transition-all hover:-translate-y-0.5 hover:bg-primary hover:shadow-primary/30"
+                className="group inline-flex h-12 items-center justify-center gap-2 rounded-full bg-brand-deep px-6 text-sm font-bold text-white shadow-xl shadow-emerald-950/20 transition-colors hover:bg-primary hover:shadow-primary/30"
               >
                 Shop Now
                 <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
-              </Link>
+              </AnimatedLink>
               <span className="inline-flex items-center gap-2 rounded-full border border-white/70 bg-white/50 px-4 py-2.5 text-xs font-semibold text-brand-deep backdrop-blur">
                 <Truck className="size-4 text-primary" />
                 Free delivery over $40
@@ -217,12 +223,15 @@ export function HeroSlider() {
                 <span>60-min delivery</span>
               </div>
             </div>
-          </div>
+          </motion.div>
 
           {/* Slide visual */}
-          <div
+          <motion.div
             key={`visual-${active}`}
-            className="animate-fade-up relative mx-auto w-full max-w-md [animation-delay:120ms]"
+            initial={{ opacity: 0, y: 24, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1], delay: 0.08 }}
+            className="relative mx-auto w-full max-w-md"
           >
             <div className="relative rounded-[2.25rem] border border-white/80 bg-white/75 p-3.5 shadow-[0_28px_70px_-24px_rgba(6,78,59,0.4)] backdrop-blur-xl sm:p-4">
               <div
@@ -251,13 +260,19 @@ export function HeroSlider() {
 
                 <div className="relative mt-5 grid grid-cols-2 gap-2.5">
                   {slide.items.map((item, index) => (
-                    <div
+                    <motion.div
                       key={item.name}
+                      initial={{ opacity: 0, y: 12 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{
+                        duration: 0.4,
+                        delay: 0.18 + index * 0.07,
+                        ease: [0.22, 1, 0.36, 1],
+                      }}
                       className={cn(
-                        "animate-fade-up flex items-center gap-2.5 rounded-2xl bg-gradient-to-br p-2.5 shadow-lg shadow-emerald-950/10",
+                        "flex items-center gap-2.5 rounded-2xl bg-gradient-to-br p-2.5 shadow-lg shadow-emerald-950/10",
                         item.tile,
                       )}
-                      style={{ animationDelay: `${180 + index * 90}ms` }}
                     >
                       <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/80 text-xl shadow-sm sm:size-11 sm:text-2xl">
                         {item.emoji}
@@ -270,7 +285,7 @@ export function HeroSlider() {
                           {item.price}
                         </p>
                       </div>
-                    </div>
+                    </motion.div>
                   ))}
                 </div>
 
@@ -298,7 +313,7 @@ export function HeroSlider() {
                 </div>
               </div>
             </div>
-          </div>
+          </motion.div>
         </div>
 
         {/* Controls */}

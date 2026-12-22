@@ -59,14 +59,14 @@ const roleThemes: Record<
   customer: {
     panel: "from-emerald-600 via-green-600 to-lime-500",
     badge: "bg-white/20 text-white",
-    eyebrow: "Customer dashboard",
+    eyebrow: "Normal User dashboard",
     ctaLabel: "Continue shopping",
     icon: ShoppingBasket,
   },
   seller: {
     panel: "from-teal-800 via-teal-700 to-emerald-500",
     badge: "bg-brand-lime/20 text-brand-lime",
-    eyebrow: "Seller dashboard",
+    eyebrow: "Store Manager dashboard",
     ctaLabel: "View storefront",
     icon: Store,
   },

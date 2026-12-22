@@ -5,9 +5,32 @@ import { mongodbAdapter } from "@better-auth/mongo-adapter";
 const client = new MongoClient(process.env.MONGO_URI as string);
 const db = client.db();
 
+const roleValidator = {
+  "~standard": {
+    version: 1 as const,
+    vendor: "greenbasket",
+    validate(value: unknown) {
+      if (value === undefined || value === null) return { value: undefined };
+      if (value === "customer" || value === "seller") return { value };
+      return {
+        issues: [
+          { message: "Role must be either 'customer' or 'seller'." },
+        ],
+      };
+    },
+  },
+};
+
 export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
+    minPasswordLength: 6,
+    sendResetPassword: async ({ user, url }) => {
+      // No mail provider is configured yet — log the reset link for local development.
+      console.log(
+        `[GreenBasket] Password reset link for ${user.email}: ${url}`,
+      );
+    },
   },
 
   baseURL: process.env.BETTER_AUTH_URL,
@@ -25,7 +48,10 @@ export const auth = betterAuth({
         type: "string",
         required: false,
         defaultValue: "customer",
-        input: false,
+        input: true,
+        validator: {
+          input: roleValidator,
+        },
       },
     },
   },
