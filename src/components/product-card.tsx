@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import Link from "next/link";
 import { motion } from "motion/react";
 import { Check, Heart, Plus, Star, Store } from "lucide-react";
 import { addToCart } from "@/lib/cart-store";
@@ -62,28 +63,34 @@ export function ProductCard({
           product.tint,
         )}
       >
-        {showImage ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            key={product.image ?? "product-image"}
-            src={product.image ?? undefined}
-            alt={product.name}
-            onError={() => setFailedSrc(product.image ?? null)}
-            className={cn(
-              "absolute inset-0 size-full object-cover transition-transform duration-500 ease-out group-hover:scale-105",
-              outOfStock && "opacity-60 grayscale",
-            )}
-          />
-        ) : (
-          <span className="text-6xl drop-shadow-sm transition-transform duration-500 ease-out group-hover:-rotate-3 group-hover:scale-110 sm:text-7xl">
-            {product.emoji}
-          </span>
-        )}
+        <Link
+          href={`/product/${product.id}`}
+          aria-label={`View details for ${product.name}`}
+          className="absolute inset-0 z-0 flex items-center justify-center outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-primary/40"
+        >
+          {showImage ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              key={product.image ?? "product-image"}
+              src={product.image ?? undefined}
+              alt={product.name}
+              onError={() => setFailedSrc(product.image ?? null)}
+              className={cn(
+                "absolute inset-0 size-full object-cover transition-transform duration-500 ease-out group-hover:scale-105",
+                outOfStock && "opacity-60 grayscale",
+              )}
+            />
+          ) : (
+            <span className="text-6xl drop-shadow-sm transition-transform duration-500 ease-out group-hover:-rotate-3 group-hover:scale-110 sm:text-7xl">
+              {product.emoji}
+            </span>
+          )}
+        </Link>
 
         {(outOfStock || product.badge) && (
           <span
             className={cn(
-              "absolute left-3 top-3 rounded-full px-2.5 py-1 text-[11px] font-bold shadow-sm backdrop-blur",
+              "pointer-events-none absolute left-3 top-3 z-10 rounded-full px-2.5 py-1 text-[11px] font-bold shadow-sm backdrop-blur",
               outOfStock
                 ? "bg-rose-600/90 text-white"
                 : "bg-white/85 text-brand-deep",
@@ -102,7 +109,7 @@ export function ProductCard({
           aria-label={saved ? `Remove ${product.name} from favorites` : `Save ${product.name} to favorites`}
           aria-pressed={saved}
           className={cn(
-            "absolute right-3 top-3 grid size-8 place-items-center rounded-full bg-white/85 shadow-sm backdrop-blur transition-colors",
+            "absolute right-3 top-3 z-10 grid size-8 place-items-center rounded-full bg-white/85 shadow-sm backdrop-blur transition-colors",
             saved ? "text-rose-500" : "text-muted-foreground hover:text-rose-500",
           )}
         >
@@ -129,7 +136,12 @@ export function ProductCard({
         )}
 
         <h3 className="mt-1.5 text-base font-bold tracking-tight text-brand-deep">
-          {product.name}
+          <Link
+            href={`/product/${product.id}`}
+            className="outline-none transition-colors hover:text-primary focus-visible:text-primary focus-visible:underline"
+          >
+            {product.name}
+          </Link>
         </h3>
         <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
           {product.description}
