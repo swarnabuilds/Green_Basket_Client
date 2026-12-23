@@ -15,7 +15,7 @@ import {
 import { useToast } from "@/components/toast-provider";
 import { Avatar, Spinner, formatDate } from "@/components/dashboard/shared";
 import { getErrorMessage } from "@/lib/api-client";
-import { fileToCompressedDataUrl } from "@/lib/image";
+import { uploadImageToImgbb } from "@/lib/image";
 import type { DashboardProfile } from "@/lib/order-types";
 import { cn } from "@/lib/utils";
 
@@ -93,15 +93,16 @@ export function ProfileEditor({
 
     setUploading(true);
     try {
-      const dataUrl = await fileToCompressedDataUrl(file, {
+      const url = await uploadImageToImgbb(file, {
         maxSize: 400,
         quality: 0.82,
+        name: name.trim() || file.name,
       });
-      setImage(dataUrl);
+      setImage(url);
     } catch (error) {
       toast({
         variant: "error",
-        title: "Could not use that photo",
+        title: "Could not upload that photo",
         description: getErrorMessage(
           error,
           "Please choose a different image file.",
@@ -360,7 +361,7 @@ export function ProfileEditor({
                   {image ? "Photo ready" : "Add a profile photo"}
                 </p>
                 <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                  JPG or PNG. We resize it automatically so it loads quickly.
+                  JPG or PNG. We resize and upload it automatically so it loads quickly.
                 </p>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <label
@@ -375,7 +376,7 @@ export function ProfileEditor({
                     ) : (
                       <Upload className="size-3.5" />
                     )}
-                    {uploading ? "Processing…" : image ? "Replace photo" : "Upload photo"}
+                    {uploading ? "Uploading…" : image ? "Replace photo" : "Upload photo"}
                   </label>
                   <input
                     id={fileInputId}

@@ -25,7 +25,7 @@ import {
   formatPrice,
 } from "@/components/dashboard/shared";
 import { getErrorMessage } from "@/lib/api-client";
-import { fileToCompressedDataUrl } from "@/lib/image";
+import { uploadImageToImgbb } from "@/lib/image";
 import type { ProductInput } from "@/lib/manager-api";
 import type { ApiProduct } from "@/lib/product-api";
 import { categories } from "@/lib/products";
@@ -123,8 +123,8 @@ function FieldError({ children }: { children: ReactNode }) {
 
 /**
  * Shared Add / Edit product form.
- * Handles validation and client-side image compression, then hands clean
- * values to the parent through `onSubmit`.
+ * Handles validation and image upload, then hands clean values to the parent
+ * through `onSubmit`.
  */
 export function ProductForm({
   mode,
@@ -228,15 +228,16 @@ export function ProductForm({
 
     setUploading(true);
     try {
-      const dataUrl = await fileToCompressedDataUrl(file, {
+      const url = await uploadImageToImgbb(file, {
         maxSize: 800,
         quality: 0.8,
+        name: name.trim() || file.name,
       });
-      setImage(dataUrl);
+      setImage(url);
     } catch (error) {
       toast({
         variant: "error",
-        title: "Could not use that image",
+        title: "Could not upload that image",
         description: getErrorMessage(
           error,
           "Please choose a smaller JPG or PNG image.",
@@ -422,7 +423,7 @@ export function ProductForm({
                   Great shot! Your photo is ready.
                 </p>
                 <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-                  Images are resized automatically so the shop loads fast. Drop
+                  Images are resized and uploaded automatically so the shop loads fast. Drop
                   a new file here or use the buttons below.
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
@@ -438,7 +439,7 @@ export function ProductForm({
                     ) : (
                       <ImagePlus className="size-3.5 text-primary" />
                     )}
-                    {uploading ? "Processing image…" : "Replace image"}
+                    {uploading ? "Uploading image…" : "Replace image"}
                   </label>
                   <button
                     type="button"
@@ -468,7 +469,7 @@ export function ProductForm({
                 )}
               </span>
               <span className="mt-4 text-sm font-extrabold text-brand-deep">
-                {uploading ? "Processing image…" : "Upload product image"}
+                {uploading ? "Uploading image…" : "Upload product image"}
               </span>
               <span className="mt-1 max-w-xs text-[11px] leading-relaxed text-muted-foreground">
                 Click to browse or drag &amp; drop a JPG or PNG up to 8 MB. No

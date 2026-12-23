@@ -1,9 +1,16 @@
+import { apiRequest } from "@/lib/api-client";
+
+export type UploadImageOptions = {
+  maxSize?: number;
+  quality?: number;
+  name?: string;
+};
+
 /**
  * Reads an image file in the browser, scales it down and returns a JPEG data
- * URL. Keeping images small lets us store them directly in MongoDB without a
- * separate file-storage service.
+ * URL ready to be sent to the backend upload endpoint.
  */
-export function fileToCompressedDataUrl(
+function fileToCompressedDataUrl(
   file: File,
   options: { maxSize?: number; quality?: number } = {},
 ): Promise<string> {
@@ -46,4 +53,32 @@ export function fileToCompressedDataUrl(
     };
     reader.readAsDataURL(file);
   });
+}
+
+/**
+ * Compresses an image in the browser, uploads it to ImgBB through the
+ * GreenBasket API, and returns the hosted image URL to store on the record.
+ */
+export async function uploadImageToImgbb(
+  file: File,
+  options: UploadImageOptions = {},
+): Promise<string> {
+  const dataUrl = await fileToCompressedDataUrl(file, {
+    maxSize: options.maxSize,
+    quality: options.quality,
+  });
+
+  const { url } = await apiRequest<{ url: string }>("/api/uploads/image", {
+    method: "POST",
+    json: {
+      image: dataUrl,
+      name: options.name || file.name,
+    },
+  });
+
+  if (typeof url !== "string" || !/^https?:\/\//i.test(url)) {
+    throw new Error("The image upload did not return a valid image URL.");
+  }
+
+  return url;
 }
