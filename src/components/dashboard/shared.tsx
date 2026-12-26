@@ -1,11 +1,16 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
 import {
   ArrowUpRight,
   CircleAlert,
+  House,
+  LayoutDashboard,
   Loader2,
+  PackageOpen,
   RefreshCw,
+  Sparkles,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -192,14 +197,20 @@ export function PaymentBadge({
 /* -------------------------------------------------------------------------- */
 
 export function Spinner({ className }: { className?: string }) {
-  return <Loader2 className={cn("size-4 animate-spin", className)} />;
+  return (
+    <Loader2
+      aria-hidden="true"
+      className={cn("size-4 shrink-0 animate-spin", className)}
+    />
+  );
 }
 
 export function Skeleton({ className }: { className?: string }) {
   return (
     <div
+      aria-hidden="true"
       className={cn(
-        "animate-pulse rounded-3xl border border-border/70 bg-card",
+        "skeleton-shimmer rounded-3xl border border-border/60 bg-secondary/60",
         className,
       )}
     />
@@ -208,25 +219,57 @@ export function Skeleton({ className }: { className?: string }) {
 
 export function StatsSkeleton({ count = 4 }: { count?: number }) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div
+      role="status"
+      aria-live="polite"
+      aria-label="Loading dashboard metrics"
+      className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+    >
+      <span className="sr-only">Loading dashboard metrics…</span>
       {Array.from({ length: count }).map((_, index) => (
-        <Skeleton key={index} className="h-40" />
+        <div
+          key={index}
+          className="relative overflow-hidden rounded-3xl border border-border/70 bg-card p-5 shadow-sm"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="skeleton-shimmer size-11 rounded-2xl" />
+            <div className="skeleton-shimmer size-4 rounded-full" />
+          </div>
+          <div className="skeleton-shimmer mt-5 h-8 w-24 rounded-xl" />
+          <div className="skeleton-shimmer mt-2.5 h-4 w-2/3 rounded-full" />
+          <div className="skeleton-shimmer mt-2 h-3 w-1/2 rounded-full opacity-70" />
+        </div>
       ))}
     </div>
   );
 }
 
-export function ListSkeleton({ rows = 4 }: { rows?: number }) {
+export function ListSkeleton({
+  rows = 4,
+  className,
+}: {
+  rows?: number;
+  className?: string;
+}) {
   return (
-    <div className="space-y-3 rounded-3xl border border-border/70 bg-card p-5">
+    <div
+      role="status"
+      aria-live="polite"
+      aria-label="Loading list"
+      className={cn(
+        "space-y-3 rounded-3xl border border-border/70 bg-card p-5 shadow-sm",
+        className,
+      )}
+    >
+      <span className="sr-only">Loading list…</span>
       {Array.from({ length: rows }).map((_, index) => (
         <div key={index} className="flex items-center gap-3">
-          <div className="size-12 shrink-0 animate-pulse rounded-2xl bg-secondary" />
-          <div className="flex-1 space-y-2">
-            <div className="h-3.5 w-2/5 animate-pulse rounded-full bg-secondary" />
-            <div className="h-3 w-3/5 animate-pulse rounded-full bg-secondary/70" />
+          <div className="skeleton-shimmer size-12 shrink-0 rounded-2xl" />
+          <div className="flex-1 space-y-2.5">
+            <div className="skeleton-shimmer h-3.5 w-2/5 rounded-full" />
+            <div className="skeleton-shimmer h-3 w-3/5 rounded-full opacity-70" />
           </div>
-          <div className="h-6 w-16 animate-pulse rounded-full bg-secondary" />
+          <div className="skeleton-shimmer h-6 w-16 rounded-full" />
         </div>
       ))}
     </div>
@@ -399,55 +442,336 @@ export function ErrorState({
   message,
   onRetry,
   title = "Something went wrong",
+  eyebrow = "Request failed",
+  hint,
+  secondaryAction,
+  showNavigation = false,
+  compact = false,
+  tone = "default",
+  className,
 }: {
   message: string;
   onRetry?: () => void;
   title?: string;
+  eyebrow?: string;
+  hint?: string;
+  secondaryAction?: ReactNode;
+  showNavigation?: boolean;
+  compact?: boolean;
+  tone?: "default" | "dark";
+  className?: string;
 }) {
+  const dark = tone === "dark";
+
   return (
-    <div className="flex flex-col items-center rounded-3xl border border-rose-200/70 bg-rose-50/60 px-6 py-12 text-center">
-      <span className="grid size-14 place-items-center rounded-2xl bg-rose-500/10 text-rose-600">
-        <CircleAlert className="size-6" />
+    <div
+      role="alert"
+      className={cn(
+        "group relative isolate flex flex-col items-center overflow-hidden rounded-[2rem] border text-center shadow-xl backdrop-blur",
+        dark
+          ? "border-white/15 bg-white/[0.06] shadow-emerald-950/20"
+          : "border-rose-200/70 bg-gradient-to-b from-rose-50/80 via-card/90 to-card/80 shadow-rose-950/[0.04] dark:border-rose-500/25 dark:from-rose-950/25",
+        compact ? "px-5 py-8" : "px-6 py-12",
+        className,
+      )}
+    >
+      <div
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute -top-20 left-1/2 -z-10 size-56 -translate-x-1/2 rounded-full blur-3xl",
+          dark ? "bg-rose-400/15" : "bg-rose-300/30",
+        )}
+      />
+      <div
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute -bottom-24 -right-16 -z-10 size-48 rounded-full blur-3xl",
+          dark ? "bg-amber-300/10" : "bg-amber-200/35",
+        )}
+      />
+      {!dark && (
+        <div
+          aria-hidden
+          className="bg-dot-pattern pointer-events-none absolute inset-0 -z-10 opacity-25"
+        />
+      )}
+
+      <span
+        className={cn(
+          "relative grid shrink-0 place-items-center",
+          compact ? "size-14" : "size-20",
+        )}
+      >
+        <span
+          aria-hidden
+          className="absolute inset-0 animate-orbit rounded-2xl border border-dashed border-rose-300/70"
+        >
+          <span className="absolute -top-1 left-1/2 size-2 -translate-x-1/2 rounded-full bg-rose-400" />
+        </span>
+        <span
+          aria-hidden
+          className="absolute -inset-2 animate-orbit-reverse rounded-full border border-rose-200/60"
+        />
+        <span
+          className={cn(
+            "relative grid animate-state-bob place-items-center rounded-2xl bg-gradient-to-br from-rose-500 via-rose-500 to-orange-400 text-white shadow-lg shadow-rose-500/25",
+            compact ? "size-12" : "size-16",
+          )}
+        >
+          <CircleAlert className={compact ? "size-5" : "size-7"} />
+        </span>
       </span>
-      <h3 className="mt-4 text-base font-extrabold text-brand-deep">{title}</h3>
-      <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
+
+      <span
+        className={cn(
+          "mt-5 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.16em]",
+          compact && "mt-3",
+          dark
+            ? "bg-rose-400/15 text-rose-200"
+            : "bg-rose-500/10 text-rose-600",
+        )}
+      >
+        <span className="size-1.5 animate-pulse rounded-full bg-rose-500" />
+        {eyebrow}
+      </span>
+      <h3
+        className={cn(
+          "mt-2.5 font-extrabold tracking-tight",
+          dark ? "text-white" : "text-brand-deep",
+          compact ? "text-base" : "text-lg sm:text-xl",
+        )}
+      >
+        {title}
+      </h3>
+      <p
+        className={cn(
+          "mt-2 max-w-md text-sm leading-relaxed",
+          dark ? "text-white/65" : "text-muted-foreground",
+        )}
+      >
         {message}
       </p>
-      {onRetry && (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="mt-5 inline-flex h-10 items-center gap-2 rounded-full bg-brand-deep px-5 text-xs font-bold text-white transition-colors hover:bg-primary"
+      {hint && (
+        <p
+          className={cn(
+            "mt-2 max-w-md text-xs leading-relaxed",
+            dark ? "text-white/45" : "text-muted-foreground/80",
+          )}
         >
-          <RefreshCw className="size-3.5" />
-          Try again
-        </button>
+          {hint}
+        </p>
       )}
+
+      <div className="mt-6 flex flex-col items-center gap-2.5 sm:flex-row sm:flex-wrap sm:justify-center">
+        {onRetry && (
+          <button
+            type="button"
+            onClick={onRetry}
+            className={cn(
+              "group/retry inline-flex h-10 items-center gap-2 rounded-full px-5 text-xs font-bold transition-all hover:-translate-y-0.5",
+              dark
+                ? "bg-white text-brand-deep hover:bg-lime-100"
+                : "bg-brand-deep text-white shadow-lg shadow-emerald-950/15 hover:bg-primary",
+            )}
+          >
+            <RefreshCw className="size-3.5 transition-transform duration-500 group-hover/retry:rotate-180" />
+            Try again
+          </button>
+        )}
+        {secondaryAction}
+        {showNavigation && (
+          <>
+            <Link
+              href="/"
+              className={cn(
+                "inline-flex h-10 items-center gap-2 rounded-full border px-5 text-xs font-bold transition-colors",
+                dark
+                  ? "border-white/20 text-white hover:bg-white/10"
+                  : "border-border bg-background text-brand-deep hover:border-primary/30 hover:bg-secondary",
+              )}
+            >
+              <House className="size-3.5 text-primary" />
+              Back to home
+            </Link>
+            <Link
+              href="/dashboard"
+              className={cn(
+                "inline-flex h-10 items-center gap-2 rounded-full border px-5 text-xs font-bold transition-colors",
+                dark
+                  ? "border-white/20 text-white hover:bg-white/10"
+                  : "border-border bg-background text-brand-deep hover:border-primary/30 hover:bg-secondary",
+              )}
+            >
+              <LayoutDashboard className="size-3.5 text-primary" />
+              Go to dashboard
+            </Link>
+          </>
+        )}
+      </div>
     </div>
   );
 }
 
 export function EmptyState({
-  icon: Icon,
+  icon: Icon = PackageOpen,
   title,
   description,
   action,
+  eyebrow,
+  hint,
+  emoji,
+  compact = false,
+  tone = "default",
+  className,
 }: {
-  icon: LucideIcon;
+  icon?: LucideIcon;
   title: string;
   description: string;
   action?: ReactNode;
+  eyebrow?: string;
+  hint?: string;
+  emoji?: string;
+  compact?: boolean;
+  tone?: "default" | "dark";
+  className?: string;
 }) {
+  const dark = tone === "dark";
+
   return (
-    <div className="flex flex-col items-center rounded-3xl border border-dashed border-border bg-card/70 px-6 py-14 text-center">
-      <span className="grid size-14 place-items-center rounded-2xl bg-secondary text-primary">
-        <Icon className="size-6" />
+    <div
+      className={cn(
+        "group relative isolate flex flex-col items-center overflow-hidden rounded-[2rem] border border-dashed text-center backdrop-blur",
+        dark
+          ? "border-white/20 bg-white/[0.06]"
+          : "border-border bg-gradient-to-b from-card/95 via-card/75 to-secondary/30",
+        compact ? "px-5 py-8" : "px-6 py-14",
+        className,
+      )}
+    >
+      {!dark && (
+        <div
+          aria-hidden
+          className="bg-grid-soft pointer-events-none absolute inset-0 -z-10 opacity-40"
+        />
+      )}
+      <div
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute -top-16 left-1/2 -z-10 size-52 -translate-x-1/2 rounded-full blur-3xl",
+          dark ? "bg-lime-300/15" : "bg-emerald-300/30 dark:bg-emerald-500/10",
+        )}
+      />
+      <div
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute -bottom-20 -left-16 -z-10 size-44 rounded-full blur-3xl",
+          dark ? "bg-teal-300/10" : "bg-lime-200/30 dark:bg-lime-500/5",
+        )}
+      />
+
+      <span
+        className={cn(
+          "relative grid shrink-0 place-items-center",
+          compact ? "size-20" : "size-28",
+        )}
+      >
+        <span
+          aria-hidden
+          className={cn(
+            "absolute inset-0 animate-orbit rounded-full border border-dashed",
+            dark ? "border-white/20" : "border-emerald-300/70",
+          )}
+        >
+          <span
+            className={cn(
+              "absolute -top-1 left-1/2 size-2.5 -translate-x-1/2 rounded-full shadow-sm",
+              dark ? "bg-lime-300" : "bg-lime-400",
+            )}
+          />
+        </span>
+        <span
+          aria-hidden
+          className={cn(
+            "absolute -inset-3 animate-orbit-reverse rounded-full border",
+            dark ? "border-white/10" : "border-emerald-200/60",
+          )}
+        >
+          <span
+            className={cn(
+              "absolute bottom-1 left-2 size-2 rounded-full",
+              dark ? "bg-emerald-300/80" : "bg-emerald-400/80",
+            )}
+          />
+        </span>
+        <span
+          className={cn(
+            "relative grid animate-state-bob place-items-center rounded-[1.5rem] border shadow-lg",
+            compact ? "size-14" : "size-[4.5rem]",
+            dark
+              ? "border-white/15 bg-white/10 text-lime-200 shadow-emerald-950/30"
+              : "border-white bg-gradient-to-br from-lime-100 via-emerald-50 to-teal-100 text-emerald-700 shadow-emerald-900/10",
+          )}
+        >
+          {emoji ? (
+            <span className={compact ? "text-2xl" : "text-4xl"}>{emoji}</span>
+          ) : (
+            <Icon className={compact ? "size-6" : "size-8"} />
+          )}
+        </span>
       </span>
-      <h3 className="mt-4 text-base font-extrabold text-brand-deep">{title}</h3>
-      <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
+
+      {eyebrow && (
+        <span
+          className={cn(
+            "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.16em]",
+            compact ? "mt-4" : "mt-6",
+            dark
+              ? "bg-white/10 text-lime-200"
+              : "bg-emerald-500/10 text-emerald-700",
+          )}
+        >
+          {eyebrow}
+        </span>
+      )}
+      <h3
+        className={cn(
+          "font-extrabold tracking-tight",
+          eyebrow ? "mt-2.5" : compact ? "mt-4" : "mt-6",
+          dark ? "text-white" : "text-brand-deep",
+          compact ? "text-base" : "text-xl",
+        )}
+      >
+        {title}
+      </h3>
+      <p
+        className={cn(
+          "mt-2 max-w-sm text-sm leading-relaxed",
+          dark ? "text-white/65" : "text-muted-foreground",
+        )}
+      >
         {description}
       </p>
-      {action && <div className="mt-5">{action}</div>}
+      {hint && (
+        <p
+          className={cn(
+            "mt-2 max-w-sm text-xs leading-relaxed",
+            dark ? "text-white/45" : "text-muted-foreground/75",
+          )}
+        >
+          {hint}
+        </p>
+      )}
+      {action && (
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+          {action}
+        </div>
+      )}
+      {!dark && (
+        <Sparkles
+          aria-hidden
+          className="pointer-events-none absolute right-5 top-5 size-4 text-emerald-400/50 transition-transform duration-500 group-hover:rotate-12 group-hover:scale-110"
+        />
+      )}
     </div>
   );
 }

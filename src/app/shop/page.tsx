@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
+import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowRight,
   BadgePercent,
@@ -13,6 +14,7 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
+  SearchX,
   ShieldCheck,
   ShoppingBasket,
   Sparkles,
@@ -21,7 +23,10 @@ import {
   WifiOff,
   X,
 } from "lucide-react";
+import { EmptyState } from "@/components/dashboard/shared";
+import { Floating } from "@/components/motion-ui";
 import { ProductCard } from "@/components/product-card";
+import { ProductGridSkeleton } from "@/components/system-states";
 import { getProducts } from "@/lib/product-api";
 import { categories, products, type Product } from "@/lib/products";
 import { useAsyncData } from "@/lib/use-async-data";
@@ -211,14 +216,26 @@ export default function ShopPage() {
           <div className="absolute -left-24 -top-28 size-96 rounded-full bg-lime-400/20 blur-3xl" />
           <div className="absolute -bottom-36 right-1/4 size-[28rem] rounded-full bg-teal-400/20 blur-3xl" />
           <div className="absolute right-[-8rem] top-[-6rem] size-80 rounded-full bg-emerald-300/15 blur-3xl" />
-          <div className="absolute left-1/2 top-8 hidden -translate-x-1/2 rotate-6 rounded-2xl border border-white/10 bg-white/10 p-3 text-3xl shadow-2xl backdrop-blur-md xl:block animate-float-slow">
-            🥬
+          <div className="absolute left-1/2 top-8 hidden -translate-x-1/2 xl:block">
+            <Floating y={12} rotate={6} duration={5.5}>
+              <div className="rotate-6 rounded-2xl border border-white/10 bg-white/10 p-3 text-3xl shadow-2xl backdrop-blur-md">
+                🥬
+              </div>
+            </Floating>
           </div>
-          <div className="absolute bottom-24 left-[44%] hidden -rotate-12 rounded-2xl border border-white/10 bg-white/10 p-3 text-3xl shadow-2xl backdrop-blur-md lg:block animate-float-slower">
-            🍓
+          <div className="absolute bottom-24 left-[44%] hidden lg:block">
+            <Floating y={10} rotate={-8} duration={6.2} delay={0.4}>
+              <div className="-rotate-12 rounded-2xl border border-white/10 bg-white/10 p-3 text-3xl shadow-2xl backdrop-blur-md">
+                🍓
+              </div>
+            </Floating>
           </div>
-          <div className="absolute right-[42%] top-28 hidden rotate-12 rounded-2xl border border-white/10 bg-white/10 p-2.5 text-2xl shadow-2xl backdrop-blur-md 2xl:block animate-float-slower">
-            🥑
+          <div className="absolute right-[42%] top-28 hidden 2xl:block">
+            <Floating y={9} rotate={9} duration={5.8} delay={0.8}>
+              <div className="rotate-12 rounded-2xl border border-white/10 bg-white/10 p-2.5 text-2xl shadow-2xl backdrop-blur-md">
+                🥑
+              </div>
+            </Floating>
           </div>
         </div>
 
@@ -235,7 +252,11 @@ export default function ShopPage() {
           </nav>
 
           <div className="mt-7 grid gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:items-center lg:gap-12">
-            <div className="animate-fade-up">
+            <motion.div
+              initial={{ opacity: 0, y: 26, filter: "blur(8px)" }}
+              animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+              transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+            >
               <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-lime-200 backdrop-blur">
                 <Sparkles className="size-3.5" />
                 The GreenBasket Market
@@ -267,10 +288,19 @@ export default function ShopPage() {
                   Picked fresh daily
                 </span>
               </div>
-            </div>
+            </motion.div>
 
             {/* Market pulse board */}
-            <div className="animate-fade-up relative overflow-hidden rounded-[2rem] border border-white/15 bg-white/10 p-5 shadow-2xl shadow-emerald-950/25 backdrop-blur-xl [animation-delay:120ms] sm:p-6">
+            <motion.div
+              initial={{ opacity: 0, y: 30, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{
+                duration: 0.7,
+                delay: 0.12,
+                ease: [0.22, 1, 0.36, 1],
+              }}
+              className="relative overflow-hidden rounded-[2rem] border border-white/15 bg-white/10 p-5 shadow-2xl shadow-emerald-950/25 backdrop-blur-xl sm:p-6"
+            >
               <div
                 aria-hidden
                 className="pointer-events-none absolute -right-14 -top-16 size-48 rounded-full bg-lime-300/20 blur-3xl"
@@ -309,9 +339,17 @@ export default function ShopPage() {
               </div>
 
               <div className="relative mt-5 grid grid-cols-3 gap-2.5">
-                {pulseStats.map(({ icon: Icon, label, value, tone }) => (
-                  <div
+                {pulseStats.map(({ icon: Icon, label, value, tone }, index) => (
+                  <motion.div
                     key={label}
+                    initial={{ opacity: 0, y: 18, scale: 0.94 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    transition={{
+                      type: "spring",
+                      stiffness: 260,
+                      damping: 22,
+                      delay: 0.22 + index * 0.08,
+                    }}
                     className="rounded-2xl border border-white/10 bg-emerald-950/25 p-3 backdrop-blur-sm sm:p-3.5"
                   >
                     <span
@@ -322,13 +360,26 @@ export default function ShopPage() {
                     >
                       <Icon className="size-4" />
                     </span>
-                    <p className="mt-3 text-2xl font-extrabold leading-none tracking-tight tabular-nums sm:text-[1.7rem]">
-                      {showPlaceholders ? "—" : value}
-                    </p>
+                    <AnimatePresence mode="popLayout" initial={false}>
+                      <motion.p
+                        key={showPlaceholders ? "loading" : value}
+                        initial={{ opacity: 0, y: 8, scale: 0.8 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: -8 }}
+                        transition={{
+                          type: "spring",
+                          stiffness: 380,
+                          damping: 22,
+                        }}
+                        className="mt-3 text-2xl font-extrabold leading-none tracking-tight tabular-nums sm:text-[1.7rem]"
+                      >
+                        {showPlaceholders ? "—" : value}
+                      </motion.p>
+                    </AnimatePresence>
                     <p className="mt-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-white/55">
                       {label}
                     </p>
-                  </div>
+                  </motion.div>
                 ))}
               </div>
 
@@ -342,7 +393,7 @@ export default function ShopPage() {
                     ? "Syncing the latest shelves from our local stores…"
                     : "Showing a sample shelf while the live catalogue is unavailable."}
               </p>
-            </div>
+            </motion.div>
           </div>
         </div>
       </section>
@@ -350,7 +401,13 @@ export default function ShopPage() {
       {/* ============================ Filter + results ======================== */}
       <section className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Floating filter deck */}
-        <div className="relative z-20 -mt-20 rounded-[2rem] border border-border/70 bg-card/95 p-4 shadow-xl shadow-emerald-950/10 backdrop-blur-xl sm:p-5 lg:-mt-24">
+        <motion.div
+          initial={{ opacity: 0, y: 28 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.15 }}
+          transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+          className="relative z-20 -mt-20 rounded-[2rem] border border-border/70 bg-card/95 p-4 shadow-xl shadow-emerald-950/10 backdrop-blur-xl sm:p-5 lg:-mt-24"
+        >
           <div className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
@@ -366,16 +423,19 @@ export default function ShopPage() {
                 {categoryFilters.map((filter) => {
                   const isActive = activeCategory === filter.name;
                   return (
-                    <button
+                    <motion.button
                       key={filter.name}
                       type="button"
                       onClick={() => setSelectedCategory(filter.name)}
                       aria-pressed={isActive}
+                      whileHover={{ y: -2 }}
+                      whileTap={{ scale: 0.96 }}
+                      transition={{ type: "spring", stiffness: 420, damping: 24 }}
                       className={cn(
-                        "flex shrink-0 items-center gap-2.5 rounded-2xl border px-3 py-2 text-left transition-all duration-200",
+                        "flex shrink-0 items-center gap-2.5 rounded-2xl border px-3 py-2 text-left transition-colors duration-200",
                         isActive
                           ? "border-brand-deep bg-brand-deep text-white shadow-lg shadow-emerald-950/20"
-                          : "border-border/70 bg-background/70 text-brand-deep hover:-translate-y-0.5 hover:border-primary/35 hover:bg-secondary/60 hover:shadow-sm",
+                          : "border-border/70 bg-background/70 text-brand-deep hover:border-primary/35 hover:bg-secondary/60 hover:shadow-sm",
                       )}
                     >
                       <span
@@ -406,11 +466,20 @@ export default function ShopPage() {
                         </span>
                       </span>
                       {isActive && (
-                        <span className="ml-1 grid size-5 shrink-0 place-items-center rounded-full bg-white/15">
+                        <motion.span
+                          initial={{ scale: 0, rotate: -70 }}
+                          animate={{ scale: 1, rotate: 0 }}
+                          transition={{
+                            type: "spring",
+                            stiffness: 480,
+                            damping: 16,
+                          }}
+                          className="ml-1 grid size-5 shrink-0 place-items-center rounded-full bg-white/15"
+                        >
                           <Check className="size-3" />
-                        </span>
+                        </motion.span>
                       )}
-                    </button>
+                    </motion.button>
                   );
                 })}
 
@@ -483,7 +552,7 @@ export default function ShopPage() {
               </div>
             </div>
           </div>
-        </div>
+        </motion.div>
 
         {/* Results heading */}
         <div className="mt-8 flex flex-wrap items-end justify-between gap-3">
@@ -565,97 +634,76 @@ export default function ShopPage() {
         {showPlaceholders ? (
           <ProductGridSkeleton />
         ) : sorted.length > 0 ? (
-          <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {sorted.map((product, index) => (
-              <div
-                key={product.id}
-                className="animate-fade-up h-full"
-                style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}
-              >
-                <ProductCard product={product} className="h-full" />
-              </div>
-            ))}
-          </div>
+          <motion.div
+            layout
+            className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+          >
+            <AnimatePresence mode="popLayout">
+              {sorted.map((product, index) => (
+                <motion.div
+                  key={product.id}
+                  layout
+                  initial={{ opacity: 0, y: 26, scale: 0.95 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{
+                    opacity: 0,
+                    scale: 0.9,
+                    transition: { duration: 0.18, ease: "easeIn" },
+                  }}
+                  transition={{
+                    type: "spring",
+                    stiffness: 280,
+                    damping: 27,
+                    delay: Math.min(index, 8) * 0.04,
+                  }}
+                  className="h-full"
+                >
+                  <ProductCard product={product} className="h-full" />
+                </motion.div>
+              ))}
+            </AnimatePresence>
+          </motion.div>
         ) : catalog.length === 0 ? (
-          <div className="mt-6 flex flex-col items-center justify-center rounded-[2.5rem] border border-dashed border-border bg-card/70 px-6 py-16 text-center">
-            <span className="grid size-20 place-items-center rounded-3xl bg-gradient-to-br from-lime-100 to-emerald-100 text-emerald-700">
-              <PackageOpen className="size-9" />
-            </span>
-            <h2 className="mt-5 text-xl font-extrabold text-brand-deep">
-              The shelves are being stocked
-            </h2>
-            <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
-              No products are listed right now. Check back soon — fresh picks
-              are on their way from our stores.
-            </p>
-            <button
-              type="button"
-              onClick={refetch}
-              className="mt-6 inline-flex h-11 items-center gap-2 rounded-full bg-brand-deep px-5 text-xs font-bold text-white transition-colors hover:bg-primary"
-            >
-              <RefreshCw className="size-3.5" />
-              Refresh inventory
-            </button>
-          </div>
+          <EmptyState
+            className="mt-6"
+            icon={PackageOpen}
+            eyebrow="Empty shelves"
+            title="The shelves are being stocked"
+            description="No products are listed right now. Check back soon — fresh picks are on their way from our stores."
+            action={
+              <button
+                type="button"
+                onClick={refetch}
+                className="inline-flex h-11 items-center gap-2 rounded-full bg-brand-deep px-5 text-xs font-bold text-white transition-colors hover:bg-primary"
+              >
+                <RefreshCw className="size-3.5" />
+                Refresh inventory
+              </button>
+            }
+          />
         ) : (
-          <div className="mt-6 flex flex-col items-center justify-center rounded-[2.5rem] border border-dashed border-border bg-card/70 px-6 py-16 text-center">
-            <span className="grid size-20 place-items-center rounded-3xl bg-gradient-to-br from-secondary to-accent text-4xl">
-              🧺
-            </span>
-            <h2 className="mt-5 text-xl font-extrabold text-brand-deep">
-              No matches in this aisle yet
-            </h2>
-            <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
-              Try a different keyword or browse all categories to discover
-              something fresh.
-            </p>
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="mt-6 inline-flex h-11 items-center gap-2 rounded-full bg-brand-deep px-5 text-xs font-bold text-white transition-colors hover:bg-primary"
-            >
-              <ShoppingBasket className="size-4" />
-              Browse everything
-              <ArrowRight className="size-3.5" />
-            </button>
-          </div>
+          <EmptyState
+            className="mt-6"
+            icon={SearchX}
+            eyebrow="No matches"
+            title="No matches in this aisle yet"
+            description="Try a different keyword or browse all categories to discover something fresh."
+            action={
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="inline-flex h-11 items-center gap-2 rounded-full bg-brand-deep px-5 text-xs font-bold text-white transition-colors hover:bg-primary"
+              >
+                <ShoppingBasket className="size-4" />
+                Browse everything
+                <ArrowRight className="size-3.5" />
+              </button>
+            }
+          />
         )}
       </section>
     </div>
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/*  Loading skeleton                                                          */
-/* -------------------------------------------------------------------------- */
 
-function ProductGridSkeleton() {
-  return (
-    <div
-      aria-label="Loading products"
-      className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-    >
-      {Array.from({ length: 8 }).map((_, index) => (
-        <div
-          key={index}
-          className="animate-pulse rounded-3xl border border-border/60 bg-card p-3"
-        >
-          <div className="aspect-[4/3] rounded-2xl bg-muted" />
-          <div className="px-1 pb-1 pt-4">
-            <div className="flex items-center justify-between gap-2">
-              <div className="h-5 w-28 rounded-full bg-muted" />
-              <div className="h-5 w-16 rounded-full bg-muted" />
-            </div>
-            <div className="mt-3 h-4 w-4/5 rounded-full bg-muted" />
-            <div className="mt-2 h-3 w-1/2 rounded-full bg-muted" />
-            <div className="mt-4 h-7 w-2/5 rounded-full bg-muted" />
-            <div className="mt-4 flex gap-2">
-              <div className="h-10 flex-1 rounded-full bg-muted" />
-              <div className="h-10 flex-1 rounded-full bg-muted" />
-            </div>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}

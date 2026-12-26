@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { CheckCircle2, CircleAlert, Info, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -83,45 +84,68 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         aria-atomic="true"
         className="pointer-events-none fixed inset-x-0 bottom-0 z-[100] flex flex-col items-center gap-2.5 p-4 sm:inset-x-auto sm:right-0 sm:items-end"
       >
-        {toasts.map((item) => {
-          const variant = item.variant ?? "info";
-          const styles = variantStyles[variant];
-          return (
-            <div
-              key={item.id}
-              role={variant === "error" ? "alert" : "status"}
-              className={cn(
-                "animate-toast-in pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-2xl border p-4 shadow-2xl shadow-emerald-950/10 backdrop-blur",
-                styles.wrap,
-              )}
-            >
-              <span
+        <AnimatePresence initial={false}>
+          {toasts.map((item, index) => {
+            const variant = item.variant ?? "info";
+            const styles = variantStyles[variant];
+            return (
+              <motion.div
+                key={item.id}
+                layout
+                initial={{ opacity: 0, y: 26, scale: 0.9 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, x: 36, scale: 0.9 }}
+                transition={{
+                  type: "spring",
+                  stiffness: 360,
+                  damping: 26,
+                  delay: index === 0 ? 0 : 0.02,
+                }}
+                role={variant === "error" ? "alert" : "status"}
                 className={cn(
-                  "grid size-9 shrink-0 place-items-center rounded-xl",
-                  styles.icon,
+                  "pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-2xl border p-4 shadow-2xl shadow-emerald-950/10 backdrop-blur",
+                  styles.wrap,
                 )}
               >
-                <styles.Icon className="size-[18px]" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-bold text-brand-deep">{item.title}</p>
-                {item.description && (
-                  <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                    {item.description}
-                  </p>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => dismiss(item.id)}
-                aria-label="Dismiss notification"
-                className="grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-              >
-                <X className="size-3.5" />
-              </button>
-            </div>
-          );
-        })}
+                <motion.span
+                  initial={{ scale: 0.5, rotate: -14 }}
+                  animate={{ scale: 1, rotate: 0 }}
+                  transition={{
+                    type: "spring",
+                    stiffness: 440,
+                    damping: 15,
+                    delay: 0.06,
+                  }}
+                  className={cn(
+                    "grid size-9 shrink-0 place-items-center rounded-xl",
+                    styles.icon,
+                  )}
+                >
+                  <styles.Icon className="size-[18px]" />
+                </motion.span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-bold text-brand-deep">{item.title}</p>
+                  {item.description && (
+                    <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                      {item.description}
+                    </p>
+                  )}
+                </div>
+                <motion.button
+                  type="button"
+                  onClick={() => dismiss(item.id)}
+                  aria-label="Dismiss notification"
+                  whileHover={{ scale: 1.12, rotate: 8 }}
+                  whileTap={{ scale: 0.88 }}
+                  transition={{ type: "spring", stiffness: 480, damping: 20 }}
+                  className="grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                >
+                  <X className="size-3.5" />
+                </motion.button>
+              </motion.div>
+            );
+          })}
+        </AnimatePresence>
       </div>
     </ToastContext.Provider>
   );

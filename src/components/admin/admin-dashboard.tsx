@@ -8,7 +8,6 @@ import {
   CalendarDays,
   ChartColumn,
   Check,
-  CircleAlert,
   CircleCheckBig,
   CircleDollarSign,
   Clock,
@@ -38,6 +37,11 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useToast } from "@/components/toast-provider";
+import {
+  EmptyState,
+  ErrorState,
+  Skeleton,
+} from "@/components/dashboard/shared";
 import {
   ApiError,
   getAdminManagers,
@@ -285,76 +289,52 @@ function OrderBadge({ status }: { status: OrderStatus }) {
   );
 }
 
-function ErrorState({
-  message,
-  onRetry,
-}: {
-  message: string;
-  onRetry: () => void;
-}) {
-  return (
-    <div className="flex flex-col items-center rounded-3xl border border-rose-200/70 bg-rose-50/60 px-6 py-12 text-center">
-      <span className="grid size-14 place-items-center rounded-2xl bg-rose-500/10 text-rose-600">
-        <CircleAlert className="size-6" />
-      </span>
-      <h3 className="mt-4 text-base font-extrabold text-brand-deep">
-        Something went wrong
-      </h3>
-      <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
-        {message}
-      </p>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="mt-5 inline-flex h-10 items-center gap-2 rounded-full bg-brand-deep px-5 text-xs font-bold text-white transition-colors hover:bg-primary"
-      >
-        <RefreshCw className="size-3.5" />
-        Try again
-      </button>
-    </div>
-  );
-}
-
-function EmptyState({
-  icon: Icon,
-  title,
-  description,
-}: {
-  icon: LucideIcon;
-  title: string;
-  description: string;
-}) {
-  return (
-    <div className="flex flex-col items-center rounded-3xl border border-dashed border-border bg-card/70 px-6 py-14 text-center">
-      <span className="grid size-14 place-items-center rounded-2xl bg-secondary text-primary">
-        <Icon className="size-6" />
-      </span>
-      <h3 className="mt-4 text-base font-extrabold text-brand-deep">{title}</h3>
-      <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
-        {description}
-      </p>
-    </div>
-  );
-}
-
 function OverviewSkeleton() {
   return (
-    <div className="space-y-5">
+    <div
+      role="status"
+      aria-live="polite"
+      aria-label="Loading overview"
+      className="space-y-5"
+    >
+      <span className="sr-only">Loading overview…</span>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {Array.from({ length: 8 }).map((_, index) => (
           <div
             key={index}
-            className="h-40 animate-pulse rounded-3xl border border-border/70 bg-card"
-          />
+            className="relative overflow-hidden rounded-3xl border border-border/70 bg-card p-5 shadow-sm"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="skeleton-shimmer size-11 rounded-2xl" />
+              <div className="skeleton-shimmer size-4 rounded-full" />
+            </div>
+            <div className="skeleton-shimmer mt-5 h-8 w-24 rounded-xl" />
+            <div className="skeleton-shimmer mt-2.5 h-4 w-2/3 rounded-full" />
+            <div className="skeleton-shimmer mt-2 h-3 w-1/2 rounded-full opacity-70" />
+          </div>
         ))}
       </div>
       <div className="grid gap-5 lg:grid-cols-3">
-        <div className="h-80 animate-pulse rounded-3xl border border-border/70 bg-card lg:col-span-2" />
-        <div className="h-80 animate-pulse rounded-3xl border border-border/70 bg-card" />
+        <div className="rounded-3xl border border-border/70 bg-card p-6 shadow-sm lg:col-span-2">
+          <div className="skeleton-shimmer h-5 w-40 rounded-full" />
+          <div className="skeleton-shimmer mt-2 h-3 w-56 rounded-full opacity-70" />
+          <div className="mt-6 flex h-52 items-end gap-2.5">
+            {[52, 78, 44, 88, 64, 96, 58, 72, 84, 48, 68, 92].map(
+              (height, index) => (
+                <div
+                  key={index}
+                  style={{ height: `${height}%` }}
+                  className="skeleton-shimmer flex-1 rounded-t-xl"
+                />
+              ),
+            )}
+          </div>
+        </div>
+        <Skeleton className="h-80" />
       </div>
       <div className="grid gap-5 lg:grid-cols-2">
-        <div className="h-72 animate-pulse rounded-3xl border border-border/70 bg-card" />
-        <div className="h-72 animate-pulse rounded-3xl border border-border/70 bg-card" />
+        <Skeleton className="h-72" />
+        <Skeleton className="h-72" />
       </div>
     </div>
   );
@@ -362,12 +342,35 @@ function OverviewSkeleton() {
 
 function ListSkeleton({ rows = 4 }: { rows?: number }) {
   return (
-    <div className="grid gap-4 md:grid-cols-2">
+    <div
+      role="status"
+      aria-live="polite"
+      aria-label="Loading store managers"
+      className="grid gap-4 md:grid-cols-2"
+    >
+      <span className="sr-only">Loading store managers…</span>
       {Array.from({ length: rows }).map((_, index) => (
         <div
           key={index}
-          className="h-48 animate-pulse rounded-3xl border border-border/70 bg-card"
-        />
+          className="rounded-3xl border border-border/70 bg-card p-5 shadow-sm"
+        >
+          <div className="flex items-center gap-3">
+            <div className="skeleton-shimmer size-12 shrink-0 rounded-2xl" />
+            <div className="flex-1 space-y-2">
+              <div className="skeleton-shimmer h-4 w-2/5 rounded-full" />
+              <div className="skeleton-shimmer h-3 w-3/5 rounded-full opacity-70" />
+            </div>
+            <div className="skeleton-shimmer h-6 w-16 rounded-full" />
+          </div>
+          <div className="mt-5 space-y-2.5">
+            <div className="skeleton-shimmer h-3.5 w-4/5 rounded-full" />
+            <div className="skeleton-shimmer h-3.5 w-3/5 rounded-full opacity-70" />
+          </div>
+          <div className="mt-5 flex gap-2">
+            <div className="skeleton-shimmer h-10 flex-1 rounded-full" />
+            <div className="skeleton-shimmer h-10 w-24 rounded-full" />
+          </div>
+        </div>
       ))}
     </div>
   );
@@ -375,13 +378,27 @@ function ListSkeleton({ rows = 4 }: { rows?: number }) {
 
 function TableSkeleton() {
   return (
-    <div className="overflow-hidden rounded-3xl border border-border/70 bg-card shadow-sm">
-      <div className="h-12 animate-pulse border-b border-border/70 bg-secondary/60" />
+    <div
+      role="status"
+      aria-live="polite"
+      aria-label="Loading transactions"
+      className="overflow-hidden rounded-3xl border border-border/70 bg-card shadow-sm"
+    >
+      <span className="sr-only">Loading transactions…</span>
+      <div className="skeleton-shimmer h-12 border-b border-border/70 opacity-70" />
       {Array.from({ length: 6 }).map((_, index) => (
         <div
           key={index}
-          className="h-20 animate-pulse border-b border-border/50 last:border-b-0"
-        />
+          className="flex h-20 items-center gap-4 border-b border-border/50 px-5 last:border-b-0"
+        >
+          <div className="skeleton-shimmer size-9 shrink-0 rounded-xl" />
+          <div className="flex-1 space-y-2">
+            <div className="skeleton-shimmer h-3.5 w-40 max-w-full rounded-full" />
+            <div className="skeleton-shimmer h-3 w-28 max-w-full rounded-full opacity-70" />
+          </div>
+          <div className="skeleton-shimmer hidden h-6 w-20 rounded-full sm:block" />
+          <div className="skeleton-shimmer h-4 w-16 rounded-full" />
+        </div>
       ))}
     </div>
   );
@@ -467,9 +484,25 @@ function StatCard({
 
 function ProfileSkeleton() {
   return (
-    <div className="grid gap-5 lg:grid-cols-[1fr_1.4fr]">
-      <div className="h-[26rem] animate-pulse rounded-3xl border border-border/70 bg-card" />
-      <div className="h-[26rem] animate-pulse rounded-3xl border border-border/70 bg-card" />
+    <div
+      role="status"
+      aria-live="polite"
+      aria-label="Loading admin profile"
+      className="grid gap-5 lg:grid-cols-[1fr_1.4fr]"
+    >
+      <span className="sr-only">Loading admin profile…</span>
+      <div className="rounded-3xl border border-border/70 bg-card p-5 shadow-sm">
+        <div className="skeleton-shimmer h-36 rounded-2xl" />
+        <div className="skeleton-shimmer mx-auto -mt-10 size-20 rounded-2xl ring-4 ring-card" />
+        <div className="skeleton-shimmer mx-auto mt-4 h-5 w-36 rounded-full" />
+        <div className="skeleton-shimmer mx-auto mt-2 h-3 w-48 rounded-full opacity-70" />
+        <div className="mt-6 space-y-3">
+          <div className="skeleton-shimmer h-12 w-full rounded-2xl" />
+          <div className="skeleton-shimmer h-12 w-full rounded-2xl" />
+          <div className="skeleton-shimmer h-12 w-full rounded-2xl" />
+        </div>
+      </div>
+      <Skeleton className="h-[26rem]" />
     </div>
   );
 }
@@ -1091,8 +1124,12 @@ export function AdminDashboard({
                   <OverviewSkeleton />
                 ) : overviewError && !overview ? (
                   <ErrorState
+                    eyebrow="Overview unavailable"
+                    title="Could not load the marketplace overview"
                     message={overviewError}
+                    hint="Live marketplace stats could not be refreshed. Retry the request, or head home if the service stays offline."
                     onRetry={() => void loadOverview()}
+                    showNavigation
                   />
                 ) : overview ? (
                   <div className="space-y-5">
@@ -1309,8 +1346,14 @@ export function AdminDashboard({
                         </div>
 
                         {overview.recentOrders.length === 0 ? (
-                          <div className="mt-5 rounded-2xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
-                            No orders have been placed yet.
+                          <div className="mt-5">
+                            <EmptyState
+                              compact
+                              icon={ShoppingBag}
+                              eyebrow="Order feed"
+                              title="No orders have been placed yet."
+                              description="New customer baskets will appear here as soon as they check out."
+                            />
                           </div>
                         ) : (
                           <ul className="mt-5 space-y-2.5">
@@ -1360,8 +1403,14 @@ export function AdminDashboard({
                         </div>
 
                         {overview.recentTransactions.length === 0 ? (
-                          <div className="mt-5 rounded-2xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
-                            No payment transactions yet.
+                          <div className="mt-5">
+                            <EmptyState
+                              compact
+                              icon={ReceiptText}
+                              eyebrow="Payment activity"
+                              title="No payment transactions yet."
+                              description="As soon as customers pay for an order, the latest payment activity will show up here."
+                            />
                           </div>
                         ) : (
                           <ul className="mt-5 space-y-2.5">
@@ -1455,18 +1504,24 @@ export function AdminDashboard({
                   <ListSkeleton />
                 ) : managersError && !managersData ? (
                   <ErrorState
+                    eyebrow="Managers unavailable"
+                    title="Could not load store managers"
                     message={managersError}
+                    hint="The manager directory did not respond. Retry, or navigate home to continue later."
                     onRetry={() => void loadManagers()}
+                    showNavigation
                   />
                 ) : managersData && managersData.managers.length === 0 ? (
                   <EmptyState
                     icon={Inbox}
+                    eyebrow="Team"
                     title="No Store Managers yet"
                     description="When someone registers with the Store Manager role, their account and store will appear here automatically."
                   />
                 ) : filteredManagers.length === 0 ? (
                   <EmptyState
                     icon={Search}
+                    eyebrow="No results"
                     title="No managers match your search"
                     description="Try a different name, email address or store name."
                   />
@@ -1721,12 +1776,17 @@ export function AdminDashboard({
                   <TableSkeleton />
                 ) : txError && !txData ? (
                   <ErrorState
+                    eyebrow="Transactions unavailable"
+                    title="Could not load payment transactions"
                     message={txError}
+                    hint="The payment ledger did not respond. Retry the request, or return home and try again shortly."
                     onRetry={() => void loadTransactions(txFilter)}
+                    showNavigation
                   />
                 ) : txData && txData.transactions.length === 0 ? (
                   <EmptyState
-                    icon={Inbox}
+                    icon={ReceiptText}
+                    eyebrow="Transactions"
                     title="No transactions found"
                     description={
                       txFilter === "all"
@@ -1890,8 +1950,12 @@ export function AdminDashboard({
                   <ProfileSkeleton />
                 ) : profileError && !profile ? (
                   <ErrorState
+                    eyebrow="Profile unavailable"
+                    title="Could not load your admin profile"
                     message={profileError}
+                    hint="Retry to reload your account details, or head back to the homepage."
                     onRetry={() => void loadProfile()}
+                    showNavigation
                   />
                 ) : profile ? (
                   <div className="grid gap-5 lg:grid-cols-[1fr_1.4fr]">

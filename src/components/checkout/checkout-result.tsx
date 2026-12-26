@@ -32,8 +32,8 @@ export function CheckoutBackdrop({ children }: { children: ReactNode }) {
     <div className="relative overflow-hidden py-10 sm:py-14 lg:py-16">
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
         <div className="bg-grid-soft absolute inset-0 opacity-60" />
-        <div className="absolute -left-24 top-6 size-72 rounded-full bg-lime-300/30 blur-3xl" />
-        <div className="absolute -right-20 top-32 size-80 rounded-full bg-emerald-300/25 blur-3xl" />
+        <div className="absolute -left-24 top-6 size-72 rounded-full bg-lime-300/30 blur-3xl animate-blob" />
+        <div className="absolute -right-20 top-32 size-80 rounded-full bg-emerald-300/25 blur-3xl animate-blob [animation-delay:2.5s]" />
       </div>
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">{children}</div>
     </div>
@@ -53,9 +53,27 @@ export function CheckoutLoadingCard({
 }) {
   return (
     <CheckoutBackdrop>
-      <div className="mx-auto flex max-w-xl flex-col items-center rounded-[2.5rem] border border-border/70 bg-card/90 px-6 py-16 text-center shadow-xl shadow-emerald-950/5 backdrop-blur">
-        <span className="grid size-20 place-items-center rounded-3xl bg-primary/10 text-primary">
-          <Spinner className="size-8" />
+      <div
+        role="status"
+        aria-live="polite"
+        aria-busy="true"
+        aria-label={label}
+        className="mx-auto flex max-w-xl flex-col items-center rounded-[2.5rem] border border-border/70 bg-card/90 px-6 py-12 text-center shadow-xl shadow-emerald-950/5 backdrop-blur sm:py-16"
+      >
+        <span className="relative grid size-24 place-items-center">
+          <span
+            aria-hidden
+            className="absolute inset-0 animate-orbit rounded-full border border-dashed border-emerald-300/70"
+          >
+            <span className="absolute -top-1.5 left-1/2 size-2.5 -translate-x-1/2 rounded-full bg-lime-400 shadow-sm" />
+          </span>
+          <span
+            aria-hidden
+            className="absolute inset-2 animate-orbit-reverse rounded-full border border-emerald-200/70 dark:border-emerald-500/20"
+          />
+          <span className="relative grid size-16 animate-state-bob place-items-center rounded-[1.5rem] bg-gradient-to-br from-emerald-500 via-green-500 to-lime-400 text-white shadow-xl shadow-emerald-500/25">
+            <Spinner className="size-7" />
+          </span>
         </span>
         <h1 className="mt-5 text-xl font-extrabold tracking-tight text-brand-deep sm:text-2xl">
           {label}
@@ -65,6 +83,30 @@ export function CheckoutLoadingCard({
             {hint}
           </p>
         )}
+        <div
+          aria-hidden
+          className="relative mt-6 h-1.5 w-56 max-w-full overflow-hidden rounded-full border border-emerald-200/70 bg-secondary/60 dark:border-emerald-500/20"
+        >
+          <div className="absolute inset-y-0 left-0 w-1/2 animate-loading-sheen rounded-full bg-gradient-to-r from-emerald-500 via-lime-400 to-emerald-500" />
+        </div>
+        <div
+          aria-hidden
+          className="mt-7 grid w-full max-w-md gap-2.5"
+        >
+          <div className="flex items-center gap-3 rounded-2xl border border-border/60 bg-background/60 p-3">
+            <div className="skeleton-shimmer size-10 shrink-0 rounded-xl" />
+            <div className="flex-1 space-y-2">
+              <div className="skeleton-shimmer h-3.5 w-2/5 rounded-full" />
+              <div className="skeleton-shimmer h-3 w-3/5 rounded-full opacity-70" />
+            </div>
+            <div className="skeleton-shimmer h-6 w-16 rounded-full" />
+          </div>
+          <div className="flex items-center justify-between gap-4 rounded-2xl border border-border/60 bg-background/60 px-4 py-3">
+            <div className="skeleton-shimmer h-3.5 w-24 rounded-full" />
+            <div className="skeleton-shimmer h-5 w-20 rounded-lg" />
+          </div>
+        </div>
+        <span className="sr-only">{label}</span>
       </div>
     </CheckoutBackdrop>
   );

@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
+import { MotionProvider, RouteTransition } from "@/components/motion-ui";
 import { ToastProvider } from "@/components/toast-provider";
 
 const geistSans = Geist({
@@ -31,11 +32,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">
-        <ToastProvider>
-          <Navbar />
-          <main className="flex-1">{children}</main>
-          <Footer />
-        </ToastProvider>
+        <MotionProvider>
+          <ToastProvider>
+            <Navbar />
+            <main className="flex-1">
+              <RouteTransition>{children}</RouteTransition>
+            </main>
+            <Footer />
+          </ToastProvider>
+        </MotionProvider>
       </body>
     </html>
   );

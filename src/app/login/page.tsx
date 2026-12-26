@@ -316,7 +316,8 @@ export default function LoginPage() {
         <button
           type="submit"
           disabled={loading || googleLoading}
-          className="group inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-deep text-sm font-bold text-white shadow-lg shadow-emerald-950/15 transition-all hover:-translate-y-0.5 hover:bg-primary active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-70"
+          aria-busy={loading}
+          className={`group inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-deep text-sm font-bold text-white shadow-lg shadow-emerald-950/15 transition-all hover:-translate-y-0.5 hover:bg-primary active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-70 ${loading ? "btn-loading" : ""}`}
         >
           {loading ? (
             <>
@@ -344,7 +345,8 @@ export default function LoginPage() {
         type="button"
         onClick={handleGoogle}
         disabled={googleLoading || loading}
-        className="inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-xl border border-border bg-card text-sm font-semibold text-foreground transition-all hover:-translate-y-0.5 hover:bg-secondary active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-70"
+        aria-busy={googleLoading}
+        className={`inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-xl border border-border bg-card text-sm font-semibold text-foreground transition-all hover:-translate-y-0.5 hover:bg-secondary active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-70 ${googleLoading ? "btn-loading" : ""}`}
       >
         {googleLoading ? (
           <Loader2 className="size-4 animate-spin" />

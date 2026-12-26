@@ -884,7 +884,11 @@ export function ProductForm({
             <button
               type="submit"
               disabled={busy}
-              className="group inline-flex h-12 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-emerald-600 via-green-600 to-lime-500 px-7 text-sm font-extrabold text-white shadow-lg shadow-emerald-950/20 transition-all hover:-translate-y-0.5 hover:shadow-xl hover:shadow-emerald-950/25 disabled:pointer-events-none disabled:opacity-60"
+              aria-busy={submitting}
+              className={cn(
+                "group inline-flex h-12 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-emerald-600 via-green-600 to-lime-500 px-7 text-sm font-extrabold text-white shadow-lg shadow-emerald-950/20 transition-all hover:-translate-y-0.5 hover:shadow-xl hover:shadow-emerald-950/25 disabled:pointer-events-none disabled:opacity-60",
+                submitting && "btn-loading",
+              )}
             >
               {submitting ? (
                 <Spinner className="size-4" />

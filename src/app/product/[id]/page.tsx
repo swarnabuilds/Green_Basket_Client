@@ -9,6 +9,7 @@ import {
 } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   ArrowRight,
   BadgeCheck,
@@ -35,6 +36,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { ProductCard } from "@/components/product-card";
+import { CartBurst, Floating, TiltPanel } from "@/components/motion-ui";
+import { Reveal } from "@/components/reveal";
 import {
   ErrorState,
   ProductThumb,
@@ -88,8 +91,8 @@ function DetailBackdrop({ children }: { children: ReactNode }) {
     <div className="relative overflow-hidden py-8 sm:py-10 lg:py-12">
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
         <div className="bg-grid-soft absolute inset-0 opacity-50" />
-        <div className="absolute -left-24 top-10 size-72 rounded-full bg-lime-300/30 blur-3xl" />
-        <div className="absolute -right-24 top-40 size-80 rounded-full bg-emerald-300/25 blur-3xl" />
+        <div className="absolute -left-24 top-10 size-72 rounded-full bg-lime-300/30 blur-3xl animate-blob" />
+        <div className="absolute -right-24 top-40 size-80 rounded-full bg-emerald-300/25 blur-3xl animate-blob [animation-delay:2.5s]" />
       </div>
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">{children}</div>
     </div>
@@ -124,26 +127,29 @@ function Breadcrumb({ current }: { current?: string }) {
 function ProductDetailLoading() {
   return (
     <DetailBackdrop>
-      <div className="h-4 w-56 animate-pulse rounded-full bg-muted" />
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1.02fr_0.98fr]">
-        <div className="animate-pulse rounded-[2.5rem] border border-border/70 bg-card p-4">
-          <div className="aspect-[5/4] rounded-[2rem] bg-muted" />
-          <div className="mt-3 grid grid-cols-3 gap-2">
-            <div className="h-14 rounded-2xl bg-muted" />
-            <div className="h-14 rounded-2xl bg-muted" />
-            <div className="h-14 rounded-2xl bg-muted" />
+      <div role="status" aria-live="polite" aria-busy="true" aria-label="Loading product details">
+        <div className="skeleton-shimmer h-4 w-56 rounded-full" />
+        <div className="mt-6 grid gap-6 lg:grid-cols-[1.02fr_0.98fr]">
+          <div className="rounded-[2.5rem] border border-border/70 bg-card p-4 shadow-sm">
+            <div className="skeleton-shimmer aspect-[5/4] rounded-[2rem]" />
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              <div className="skeleton-shimmer h-14 rounded-2xl" />
+              <div className="skeleton-shimmer h-14 rounded-2xl" />
+              <div className="skeleton-shimmer h-14 rounded-2xl" />
+            </div>
+          </div>
+          <div className="space-y-4">
+            <div className="skeleton-shimmer h-6 w-40 rounded-full" />
+            <div className="skeleton-shimmer h-11 w-4/5 rounded-2xl" />
+            <div className="skeleton-shimmer h-4 w-full rounded-full opacity-70" />
+            <div className="skeleton-shimmer h-16 w-full rounded-2xl" />
+            <div className="skeleton-shimmer h-48 w-full rounded-[2rem]" />
+            <div className="skeleton-shimmer h-28 w-full rounded-[2rem]" />
+            <div className="skeleton-shimmer h-24 w-full rounded-[2rem]" />
           </div>
         </div>
-        <div className="space-y-4">
-          <div className="h-6 w-40 animate-pulse rounded-full bg-muted" />
-          <div className="h-11 w-4/5 animate-pulse rounded-2xl bg-muted" />
-          <div className="h-16 w-full animate-pulse rounded-2xl bg-muted" />
-          <div className="h-48 w-full animate-pulse rounded-[2rem] bg-muted" />
-          <div className="h-28 w-full animate-pulse rounded-[2rem] bg-muted" />
-          <div className="h-24 w-full animate-pulse rounded-[2rem] bg-muted" />
-        </div>
+        <span className="sr-only">Loading product details…</span>
       </div>
-      <span className="sr-only">Loading product details…</span>
     </DetailBackdrop>
   );
 }
@@ -230,6 +236,11 @@ function ProductDetailView({ productId }: { productId: string }) {
           <Breadcrumb current={error ? "Product unavailable" : "Product"} />
           <div className="mt-5">
             <ErrorState
+              eyebrow={
+                error?.includes("could not find")
+                  ? "Product unavailable"
+                  : "Live inventory offline"
+              }
               title={
                 error?.includes("could not find")
                   ? "Product not found"
@@ -239,7 +250,9 @@ function ProductDetailView({ productId }: { productId: string }) {
                 error ??
                 "This product is unavailable right now. Please try again."
               }
+              hint="The product may have sold out or the live catalogue did not respond. Retry or keep browsing fresh picks."
               onRetry={refetch}
+              showNavigation
             />
           </div>
           <div className="mt-5 flex flex-wrap justify-center gap-2.5">
@@ -279,9 +292,11 @@ function ProductDetailContent({
 }) {
   const { toast } = useToast();
   const cartCount = useCartCount();
+  const reduce = useReducedMotion();
 
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
+  const [burst, setBurst] = useState(0);
   const timerRef = useRef<number | null>(null);
 
   useEffect(
@@ -431,6 +446,7 @@ function ProductDetailContent({
 
     addToCart(product.id, safeQuantity);
     setAdded(true);
+    setBurst((value) => value + 1);
     toast({
       variant: "success",
       title: "Added to cart",
@@ -449,7 +465,13 @@ function ProductDetailContent({
 
       <div className="mt-5 grid gap-6 lg:grid-cols-[1.02fr_0.98fr] lg:items-start">
         {/* --------------------------- Visual stage --------------------------- */}
-        <section className="animate-fade-up relative overflow-hidden rounded-[2.5rem] border border-border/70 bg-card p-3 shadow-xl shadow-emerald-950/5 sm:p-4 lg:sticky lg:top-24">
+        <motion.section
+          initial={{ opacity: 0, y: 26, scale: 0.985 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+          className="relative overflow-hidden rounded-[2.5rem] border border-border/70 bg-card p-3 shadow-xl shadow-emerald-950/5 sm:p-4 lg:sticky lg:top-24"
+        >
+          <TiltPanel maxTilt={6} lift={false} className="rounded-[2rem]">
           <div
             className={cn(
               "relative flex aspect-[5/4] items-center justify-center overflow-hidden rounded-[2rem] bg-gradient-to-br",
@@ -469,14 +491,21 @@ function ProductDetailContent({
               className="pointer-events-none absolute -bottom-14 -right-10 size-56 rounded-full bg-white/30 blur-3xl"
             />
 
-            <ProductThumb
-              image={product.image}
-              emoji={product.emoji}
-              tint={product.tint}
-              alt={product.name}
-              className="absolute inset-0 size-full bg-transparent"
-              emojiClassName="text-[8rem] drop-shadow-md sm:text-[11rem] lg:text-[12rem]"
-            />
+            <Floating
+              className="pointer-events-none absolute inset-0"
+              y={7}
+              rotate={0}
+              duration={5.2}
+            >
+              <ProductThumb
+                image={product.image}
+                emoji={product.emoji}
+                tint={product.tint}
+                alt={product.name}
+                className="absolute inset-0 size-full bg-transparent"
+                emojiClassName="text-[8rem] drop-shadow-md sm:text-[11rem] lg:text-[12rem]"
+              />
+            </Floating>
 
             {/* Category pill */}
             <span className="absolute left-4 top-4 inline-flex max-w-[65%] items-center gap-1.5 rounded-full bg-white/85 px-3 py-1.5 text-[11px] font-bold text-brand-deep shadow-sm backdrop-blur">
@@ -524,24 +553,40 @@ function ProductDetailContent({
               { icon: Leaf, label: "Fresh picks" },
               { icon: Truck, label: "60-min delivery" },
               { icon: ShieldCheck, label: "Quality checked" },
-            ].map(({ icon: Icon, label }) => (
-              <div
+            ].map(({ icon: Icon, label }, index) => (
+              <motion.div
                 key={label}
+                initial={{ opacity: 0, y: 14, scale: 0.94 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{
+                  type: "spring",
+                  stiffness: 320,
+                  damping: 22,
+                  delay: 0.24 + index * 0.07,
+                }}
+                whileHover={reduce ? undefined : { y: -2 }}
                 className="flex flex-col items-center gap-1 rounded-2xl border border-border/60 bg-background/60 px-2 py-3 text-center"
               >
                 <Icon className="size-4 text-primary" />
                 <span className="text-[10px] font-bold text-muted-foreground">
                   {label}
                 </span>
-              </div>
+              </motion.div>
             ))}
           </div>
-        </section>
+          </TiltPanel>
+        </motion.section>
 
         {/* ---------------------------- Buy panel ----------------------------- */}
-        <div
-          className="animate-fade-up space-y-5"
-          style={{ animationDelay: "60ms" }}
+        <motion.div
+          initial={{ opacity: 0, y: 28 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{
+            duration: 0.65,
+            delay: 0.08,
+            ease: [0.22, 1, 0.36, 1],
+          }}
+          className="space-y-5"
         >
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -588,7 +633,16 @@ function ProductDetailContent({
           </div>
 
           {/* Price ticket */}
-          <div className="relative overflow-hidden rounded-[2rem] border border-primary/20 bg-gradient-to-br from-primary/10 via-card to-accent/40 p-5 shadow-sm sm:p-6">
+          <motion.div
+            initial={{ opacity: 0, y: 18, scale: 0.985 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{
+              duration: 0.55,
+              delay: 0.16,
+              ease: [0.22, 1, 0.36, 1],
+            }}
+            className="relative overflow-hidden rounded-[2rem] border border-primary/20 bg-gradient-to-br from-primary/10 via-card to-accent/40 p-5 shadow-sm sm:p-6"
+          >
             <div
               aria-hidden
               className="pointer-events-none absolute -right-10 -top-12 size-40 rounded-full bg-lime-300/30 blur-3xl"
@@ -615,10 +669,20 @@ function ProductDetailContent({
               </div>
 
               {onSale && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500 px-3.5 py-2 text-xs font-extrabold text-white shadow-lg shadow-rose-500/25">
+                <motion.span
+                  initial={{ scale: 0.7, opacity: 0, rotate: -4 }}
+                  animate={{ scale: 1, opacity: 1, rotate: 0 }}
+                  transition={{
+                    type: "spring",
+                    stiffness: 420,
+                    damping: 16,
+                    delay: 0.36,
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-rose-500 px-3.5 py-2 text-xs font-extrabold text-white shadow-lg shadow-rose-500/25"
+                >
                   <Sparkles className="size-3.5" />
                   Save {formatPrice(savingsAmount)} · {savingsPercent}% off
-                </span>
+                </motion.span>
               )}
             </div>
 
@@ -657,10 +721,17 @@ function ProductDetailContent({
                 </dd>
               </div>
             </dl>
-          </div>
+          </motion.div>
 
           {/* Stock availability */}
-          <div
+          <motion.div
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{
+              duration: 0.55,
+              delay: 0.24,
+              ease: [0.22, 1, 0.36, 1],
+            }}
             className={cn(
               "rounded-[2rem] border p-5 sm:p-6",
               stockInfo.panel,
@@ -703,87 +774,163 @@ function ProductDetailContent({
                 </span>
               </div>
               <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-card/80 ring-1 ring-inset ring-border/60">
-                <div
-                  className={cn(
-                    "h-full rounded-full transition-all duration-700",
-                    stockInfo.bar,
-                  )}
-                  style={{ width: `${stockPercent}%` }}
+                <motion.div
+                  initial={{ width: 0 }}
+                  animate={{ width: `${stockPercent}%` }}
+                  transition={{
+                    duration: 0.9,
+                    delay: 0.4,
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
+                  className={cn("h-full rounded-full", stockInfo.bar)}
                 />
               </div>
             </div>
-          </div>
+          </motion.div>
 
           {/* Add to cart */}
-          <div className="relative overflow-hidden rounded-[2rem] border border-primary/20 bg-gradient-to-br from-card via-card to-secondary/60 p-4 shadow-lg shadow-emerald-950/5 sm:p-5">
+          <motion.div
+            initial={{ opacity: 0, y: 20, scale: 0.985 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{
+              duration: 0.55,
+              delay: 0.32,
+              ease: [0.22, 1, 0.36, 1],
+            }}
+            className="relative overflow-hidden rounded-[2rem] border border-primary/20 bg-gradient-to-br from-card via-card to-secondary/60 p-4 shadow-lg shadow-emerald-950/5 sm:p-5"
+          >
             <div
               aria-hidden
               className="pointer-events-none absolute -right-16 -top-16 size-40 rounded-full bg-lime-300/25 blur-3xl"
             />
             <div className="relative flex flex-col gap-3 sm:flex-row sm:items-center">
               <div className="flex h-13 items-center justify-between gap-1 rounded-full border border-border bg-background p-1.5 sm:w-40">
-                <button
+                <motion.button
                   type="button"
                   onClick={handleDecrease}
                   disabled={outOfStock || safeQuantity <= 1}
                   aria-label="Decrease quantity"
+                  whileHover={reduce ? undefined : { scale: 1.08 }}
+                  whileTap={reduce ? undefined : { scale: 0.86 }}
+                  transition={{ type: "spring", stiffness: 520, damping: 20 }}
                   className="grid size-10 place-items-center rounded-full bg-secondary text-brand-deep transition-colors hover:bg-primary hover:text-white disabled:pointer-events-none disabled:opacity-40"
                 >
                   <Minus className="size-4" />
-                </button>
+                </motion.button>
                 <span
                   aria-live="polite"
                   aria-label={`Quantity ${safeQuantity}`}
-                  className="min-w-8 text-center text-base font-extrabold text-brand-deep"
+                  className="flex min-w-8 justify-center overflow-hidden"
                 >
-                  {outOfStock ? 0 : safeQuantity}
+                  <AnimatePresence mode="popLayout" initial={false}>
+                    <motion.span
+                      key={outOfStock ? 0 : safeQuantity}
+                      initial={{ y: 16, opacity: 0, scale: 0.7 }}
+                      animate={{ y: 0, opacity: 1, scale: 1 }}
+                      exit={{ y: -16, opacity: 0, scale: 0.7 }}
+                      transition={{
+                        type: "spring",
+                        stiffness: 480,
+                        damping: 24,
+                      }}
+                      className="inline-block text-base font-extrabold tabular-nums text-brand-deep"
+                    >
+                      {outOfStock ? 0 : safeQuantity}
+                    </motion.span>
+                  </AnimatePresence>
                 </span>
-                <button
+                <motion.button
                   type="button"
                   onClick={handleIncrease}
                   disabled={outOfStock || safeQuantity >= maxQuantity}
                   aria-label="Increase quantity"
+                  whileHover={reduce ? undefined : { scale: 1.08 }}
+                  whileTap={reduce ? undefined : { scale: 0.86 }}
+                  transition={{ type: "spring", stiffness: 520, damping: 20 }}
                   className="grid size-10 place-items-center rounded-full bg-secondary text-brand-deep transition-colors hover:bg-primary hover:text-white disabled:pointer-events-none disabled:opacity-40"
                 >
                   <Plus className="size-4" />
-                </button>
+                </motion.button>
               </div>
 
-              <button
-                type="button"
-                onClick={handleAddToCart}
-                disabled={outOfStock}
-                className={cn(
-                  "btn-add-cart inline-flex h-13 flex-1 items-center justify-center gap-2 rounded-full px-6 text-sm font-extrabold text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/25",
-                  outOfStock
-                    ? "cursor-not-allowed bg-muted text-muted-foreground shadow-none"
-                    : added
-                      ? "is-added shadow-lg shadow-emerald-950/20"
-                      : "shadow-lg shadow-emerald-950/20",
-                )}
-              >
-                {outOfStock ? (
-                  <>
-                    <CircleAlert className="size-4" />
-                    Out of Stock
-                  </>
-                ) : added ? (
-                  <>
-                    <span className="added-check grid size-5 place-items-center rounded-full bg-white/25">
-                      <Check className="size-3.5" />
-                    </span>
-                    Added to Cart
-                  </>
-                ) : (
-                  <>
-                    <ShoppingBag className="size-4" />
-                    <span>Add to Cart</span>
-                    <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-bold">
-                      {formatPrice(lineTotal)}
-                    </span>
-                  </>
-                )}
-              </button>
+              <div className="relative flex-1">
+                <motion.button
+                  type="button"
+                  onClick={handleAddToCart}
+                  disabled={outOfStock}
+                  whileHover={
+                    reduce || outOfStock ? undefined : { y: -2, scale: 1.01 }
+                  }
+                  whileTap={reduce || outOfStock ? undefined : { scale: 0.97 }}
+                  transition={{ type: "spring", stiffness: 420, damping: 22 }}
+                  className={cn(
+                    "btn-add-cart inline-flex h-13 w-full items-center justify-center gap-2 rounded-full px-6 text-sm font-extrabold text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/25",
+                    outOfStock
+                      ? "cursor-not-allowed bg-muted text-muted-foreground shadow-none"
+                      : added
+                        ? "is-added shadow-lg shadow-emerald-950/20"
+                        : "shadow-lg shadow-emerald-950/20",
+                  )}
+                >
+                  {outOfStock ? (
+                    <>
+                      <CircleAlert className="size-4" />
+                      Out of Stock
+                    </>
+                  ) : (
+                    <AnimatePresence mode="popLayout" initial={false}>
+                      {added ? (
+                        <motion.span
+                          key="added"
+                          initial={{ y: 16, opacity: 0, scale: 0.8 }}
+                          animate={{ y: 0, opacity: 1, scale: 1 }}
+                          exit={{ y: -16, opacity: 0, scale: 0.8 }}
+                          transition={{
+                            type: "spring",
+                            stiffness: 460,
+                            damping: 24,
+                          }}
+                          className="inline-flex items-center gap-2"
+                        >
+                          <span className="added-check grid size-5 place-items-center rounded-full bg-white/25">
+                            <Check className="size-3.5" />
+                          </span>
+                          Added to Cart
+                        </motion.span>
+                      ) : (
+                        <motion.span
+                          key="add"
+                          initial={{ y: 16, opacity: 0, scale: 0.8 }}
+                          animate={{ y: 0, opacity: 1, scale: 1 }}
+                          exit={{ y: -16, opacity: 0, scale: 0.8 }}
+                          transition={{
+                            type: "spring",
+                            stiffness: 460,
+                            damping: 24,
+                          }}
+                          className="inline-flex items-center gap-2"
+                        >
+                          <ShoppingBag className="size-4" />
+                          <span>Add to Cart</span>
+                          <AnimatePresence mode="popLayout" initial={false}>
+                            <motion.span
+                              key={lineTotal}
+                              initial={{ y: 8, opacity: 0 }}
+                              animate={{ y: 0, opacity: 1 }}
+                              exit={{ y: -8, opacity: 0 }}
+                              transition={{ duration: 0.2 }}
+                              className="inline-block rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-bold tabular-nums"
+                            >
+                              {formatPrice(lineTotal)}
+                            </motion.span>
+                          </AnimatePresence>
+                        </motion.span>
+                      )}
+                    </AnimatePresence>
+                  )}
+                </motion.button>
+                <CartBurst burstKey={burst} />
+              </div>
 
               <Link
                 href="/cart"
@@ -794,17 +941,22 @@ function ProductDetailContent({
               >
                 <ShoppingBasket className="size-4 text-primary" />
                 My Cart
-                <span
+                <motion.span
                   key={cartCount}
+                  initial={
+                    reduce ? false : { scale: 0.4, rotate: -22, y: -3 }
+                  }
+                  animate={{ scale: 1, rotate: 0, y: 0 }}
+                  transition={{ type: "spring", stiffness: 520, damping: 14 }}
                   className={cn(
-                    "animate-cart-pop absolute -right-1.5 -top-1.5 grid min-w-5 place-items-center rounded-full px-1.5 text-[10px] font-bold leading-5 shadow-sm",
+                    "absolute -right-1.5 -top-1.5 grid min-w-5 place-items-center rounded-full px-1.5 text-[10px] font-bold leading-5 shadow-sm",
                     cartCount > 0
                       ? "bg-primary text-white"
                       : "bg-muted text-muted-foreground ring-1 ring-border",
                   )}
                 >
                   {cartCount > 99 ? "99+" : cartCount}
-                </span>
+                </motion.span>
               </Link>
             </div>
 
@@ -822,13 +974,19 @@ function ProductDetailContent({
                 Freshness guaranteed
               </span>
             </p>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       </div>
 
       {/* --------------------- Product info + store card --------------------- */}
       <div className="mt-6 grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
-        <section className="rounded-[2rem] border border-border/70 bg-card p-5 shadow-sm sm:p-7">
+        <motion.section
+          initial={{ opacity: 0, y: 28 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.15 }}
+          transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+          className="rounded-[2rem] border border-border/70 bg-card p-5 shadow-sm sm:p-7"
+        >
           <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-primary">
             <Package className="size-3.5" />
             Product information
@@ -862,10 +1020,20 @@ function ProductDetailContent({
               {product.description}
             </p>
           </div>
-        </section>
+        </motion.section>
 
         {/* Store information */}
-        <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-teal-800 via-emerald-700 to-lime-600 p-6 text-white shadow-xl shadow-emerald-950/15 sm:p-7">
+        <motion.section
+          initial={{ opacity: 0, y: 28 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.15 }}
+          transition={{
+            duration: 0.65,
+            delay: 0.08,
+            ease: [0.22, 1, 0.36, 1],
+          }}
+          className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-teal-800 via-emerald-700 to-lime-600 p-6 text-white shadow-xl shadow-emerald-950/15 sm:p-7"
+        >
           <div
             aria-hidden
             className="pointer-events-none absolute -right-14 -top-16 size-56 rounded-full bg-white/15 blur-3xl"
@@ -934,7 +1102,7 @@ function ProductDetailContent({
               <ArrowRight className="size-4" />
             </Link>
           </div>
-        </section>
+        </motion.section>
       </div>
 
       {/* ------------------------- More from this store ----------------------- */}
@@ -957,8 +1125,10 @@ function ProductDetailContent({
           </div>
 
           <div className="mt-5 grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4">
-            {related.map((item) => (
-              <ProductCard key={item.id} product={item} />
+            {related.map((item, index) => (
+              <Reveal key={item.id} delay={index * 0.07} className="h-full">
+                <ProductCard product={item} className="h-full" />
+              </Reveal>
             ))}
           </div>
         </section>

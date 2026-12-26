@@ -436,6 +436,110 @@
   animation: toast-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* ---------- Fancy loading + state utilities ---------- */
+
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: 140% 0;
+  }
+  100% {
+    background-position: -140% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background-image: linear-gradient(
+    102deg,
+    var(--secondary) 18%,
+    color-mix(in oklab, var(--secondary) 58%, white) 46%,
+    var(--secondary) 74%
+  );
+  background-size: 220% 100%;
+  background-repeat: no-repeat;
+  animation: skeleton-shimmer 1.7s ease-in-out infinite;
+}
+
+.dark .skeleton-shimmer {
+  background-image: linear-gradient(
+    102deg,
+    var(--secondary) 18%,
+    color-mix(in oklab, var(--secondary) 74%, white) 46%,
+    var(--secondary) 74%
+  );
+}
+
+@keyframes orbit-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-orbit {
+  animation: orbit-spin 14s linear infinite;
+}
+
+.animate-orbit-reverse {
+  animation: orbit-spin 18s linear infinite reverse;
+}
+
+@keyframes loading-sheen {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(240%);
+  }
+}
+
+.animate-loading-sheen {
+  animation: loading-sheen 1.55s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes state-icon-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(2deg);
+  }
+}
+
+.animate-state-bob {
+  animation: state-icon-bob 4.4s ease-in-out infinite;
+}
+
+@keyframes btn-shimmer {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(110%);
+  }
+}
+
+.btn-loading {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.btn-loading::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    110deg,
+    transparent 28%,
+    rgb(255 255 255 / 0.26) 50%,
+    transparent 72%
+  );
+  transform: translateX(-110%);
+  animation: btn-shimmer 1.25s linear infinite;
+}
+
 /* ---------- Fancy Add to Cart ---------- */
 
 .btn-add-cart {
@@ -560,7 +664,18 @@
   .animate-marquee,
   .animate-cart-pop,
   .animate-pop-in,
-  .animate-blob {
+  .animate-blob,
+  .animate-orbit,
+  .animate-orbit-reverse,
+  .animate-loading-sheen,
+  .animate-state-bob,
+  .btn-loading::after {
     animation: none;
+  }
+
+  .skeleton-shimmer {
+    animation: none;
+    background-image: none;
+    background-color: var(--secondary);
   }
 }

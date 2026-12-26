@@ -5,17 +5,17 @@ import Link from "next/link";
 import {
   ArrowRight,
   BadgePercent,
-  CircleAlert,
   Flame,
-  RefreshCw,
   ShoppingBag,
   Sparkles,
   Store,
   Tag,
   Zap,
 } from "lucide-react";
+import { EmptyState, ErrorState } from "@/components/dashboard/shared";
 import { ProductCard } from "@/components/product-card";
 import { Reveal } from "@/components/reveal";
+import { ProductGridSkeleton } from "@/components/system-states";
 import { formatPrice } from "@/lib/format";
 import { getProducts, type ApiProduct } from "@/lib/product-api";
 import { useAsyncData } from "@/lib/use-async-data";
@@ -184,12 +184,16 @@ function FeaturedProductsSection({
         </Reveal>
 
         {showSkeleton ? (
-          <FeaturedProductsSkeleton />
+          <ProductGridSkeleton count={4} className="mt-10" />
         ) : errorMessage ? (
-          <SectionError
+          <ErrorState
+            className="mt-10"
+            eyebrow="Live inventory offline"
             title="Could not load fresh picks"
             message={errorMessage}
+            hint="The live product service did not respond. You can retry now or explore the shop while it reconnects."
             onRetry={onRetry}
+            showNavigation
           />
         ) : products.length > 0 ? (
           <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -204,25 +208,22 @@ function FeaturedProductsSection({
             ))}
           </div>
         ) : (
-          <div className="mt-10 flex flex-col items-center justify-center rounded-[2.5rem] border border-dashed border-border bg-card/70 px-6 py-14 text-center">
-            <span className="grid size-18 place-items-center rounded-3xl bg-gradient-to-br from-lime-100 to-emerald-100 text-4xl">
-              🧺
-            </span>
-            <h3 className="mt-4 text-xl font-extrabold text-brand-deep">
-              Fresh picks are on their way
-            </h3>
-            <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
-              No products are listed right now. Local stores are stocking the
-              shelves — check back soon.
-            </p>
-            <Link
-              href="/shop"
-              className="mt-5 inline-flex h-11 items-center gap-2 rounded-full bg-brand-deep px-5 text-xs font-bold text-white transition-colors hover:bg-primary"
-            >
-              <ShoppingBag className="size-4" />
-              Visit the shop
-            </Link>
-          </div>
+          <EmptyState
+            className="mt-10"
+            emoji="🧺"
+            eyebrow="Fresh picks"
+            title="Fresh picks are on their way"
+            description="No products are listed right now. Local stores are stocking the shelves — check back soon."
+            action={
+              <Link
+                href="/shop"
+                className="inline-flex h-11 items-center gap-2 rounded-full bg-brand-deep px-5 text-xs font-bold text-white transition-colors hover:bg-primary"
+              >
+                <ShoppingBag className="size-4" />
+                Visit the shop
+              </Link>
+            }
+          />
         )}
       </div>
     </section>
@@ -302,7 +303,16 @@ function SpecialOffersSection({
         {showSkeleton ? (
           <OffersSkeleton />
         ) : errorMessage ? (
-          <OffersError message={errorMessage} onRetry={onRetry} />
+          <ErrorState
+            tone="dark"
+            className="mt-10"
+            eyebrow="Offers unavailable"
+            title="Special offers are taking a short break"
+            message={errorMessage}
+            hint="Our deals service did not respond. Retry in a moment, or keep browsing the shop."
+            onRetry={onRetry}
+            showNavigation
+          />
         ) : offers.length > 0 ? (
           <div className="mt-10 space-y-5">
             {offers.map((product, index) => (
@@ -312,27 +322,23 @@ function SpecialOffersSection({
             ))}
           </div>
         ) : (
-          <Reveal className="mt-10">
-            <div className="flex flex-col items-center rounded-[2rem] border border-dashed border-white/20 bg-white/5 px-6 py-14 text-center backdrop-blur">
-              <span className="grid size-18 place-items-center rounded-3xl border border-white/10 bg-white/10 text-4xl">
-                🏷️
-              </span>
-              <h3 className="mt-4 text-xl font-extrabold">
-                No active offers right now
-              </h3>
-              <p className="mt-2 max-w-sm text-sm leading-relaxed text-white/65">
-                Fresh deals drop every morning. In the meantime, everything in
-                the shop is ready for your basket.
-              </p>
+          <EmptyState
+            tone="dark"
+            className="mt-10"
+            emoji="🏷️"
+            eyebrow="Special offers"
+            title="No active offers right now"
+            description="Fresh deals drop every morning. In the meantime, everything in the shop is ready for your basket."
+            action={
               <Link
                 href="/shop"
-                className="mt-5 inline-flex h-11 items-center gap-2 rounded-full bg-white px-5 text-xs font-extrabold text-brand-deep transition-transform hover:-translate-y-0.5"
+                className="inline-flex h-11 items-center gap-2 rounded-full bg-white px-5 text-xs font-extrabold text-brand-deep transition-transform hover:-translate-y-0.5"
               >
                 Browse the shop
                 <ArrowRight className="size-3.5" />
               </Link>
-            </div>
-          </Reveal>
+            }
+          />
         )}
       </div>
     </section>
@@ -527,125 +533,32 @@ function OfferImage({
 /*  Loading, error and small reusable states                                  */
 /* -------------------------------------------------------------------------- */
 
-function FeaturedProductsSkeleton() {
-  return (
-    <div
-      aria-label="Loading featured products"
-      className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-    >
-      {Array.from({ length: 4 }).map((_, index) => (
-        <div
-          key={index}
-          className="animate-pulse rounded-3xl border border-border/60 bg-card p-3"
-        >
-          <div className="aspect-[4/3] rounded-2xl bg-muted" />
-          <div className="px-1 pb-1 pt-4">
-            <div className="flex items-center justify-between gap-2">
-              <div className="h-5 w-28 rounded-full bg-muted" />
-              <div className="h-5 w-16 rounded-full bg-muted" />
-            </div>
-            <div className="mt-3 h-4 w-4/5 rounded-full bg-muted" />
-            <div className="mt-2 h-3 w-1/2 rounded-full bg-muted" />
-            <div className="mt-4 h-7 w-2/5 rounded-full bg-muted" />
-            <div className="mt-4 flex gap-2">
-              <div className="h-10 flex-1 rounded-full bg-muted" />
-              <div className="h-10 flex-1 rounded-full bg-muted" />
-            </div>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function OffersSkeleton() {
   return (
     <div
+      role="status"
+      aria-live="polite"
       aria-label="Loading special offers"
-      className="mt-10 animate-pulse overflow-hidden rounded-[2rem] border border-white/15 bg-white/90 p-3 sm:p-4"
+      className="mt-10 overflow-hidden rounded-[2rem] border border-white/15 bg-white/90 p-3 shadow-2xl shadow-emerald-950/20 sm:p-4 dark:bg-card/95"
     >
+      <span className="sr-only">Loading special offers…</span>
       <div className="grid gap-4 lg:grid-cols-[0.78fr_1.22fr]">
-        <div className="min-h-64 rounded-[1.75rem] bg-muted sm:min-h-72" />
+        <div className="skeleton-shimmer min-h-64 rounded-[1.75rem] sm:min-h-72" />
         <div className="space-y-3 px-2 py-3">
-          <div className="flex gap-2">
-            <div className="h-6 w-24 rounded-full bg-muted" />
-            <div className="h-6 w-20 rounded-full bg-muted" />
-            <div className="h-6 w-32 rounded-full bg-muted" />
+          <div className="flex flex-wrap gap-2">
+            <div className="skeleton-shimmer h-6 w-24 rounded-full" />
+            <div className="skeleton-shimmer h-6 w-20 rounded-full" />
+            <div className="skeleton-shimmer h-6 w-32 rounded-full" />
           </div>
-          <div className="h-8 w-2/3 rounded-2xl bg-muted" />
-          <div className="h-4 w-full rounded-full bg-muted" />
-          <div className="h-4 w-4/5 rounded-full bg-muted" />
-          <div className="h-28 rounded-[1.5rem] bg-muted" />
+          <div className="skeleton-shimmer h-8 w-2/3 rounded-2xl" />
+          <div className="skeleton-shimmer h-4 w-full rounded-full" />
+          <div className="skeleton-shimmer h-4 w-4/5 rounded-full opacity-80" />
+          <div className="skeleton-shimmer h-28 rounded-[1.5rem]" />
+          <div className="flex items-center justify-between gap-3">
+            <div className="skeleton-shimmer h-10 flex-1 rounded-2xl" />
+            <div className="skeleton-shimmer h-11 w-32 rounded-full" />
+          </div>
         </div>
-      </div>
-    </div>
-  );
-}
-
-function SectionError({
-  title,
-  message,
-  onRetry,
-}: {
-  title: string;
-  message: string;
-  onRetry: () => void;
-}) {
-  return (
-    <div className="mt-10 flex flex-col items-center rounded-[2.5rem] border border-rose-200/70 bg-rose-50/60 px-6 py-12 text-center">
-      <span className="grid size-14 place-items-center rounded-2xl bg-rose-500/10 text-rose-600">
-        <CircleAlert className="size-6" />
-      </span>
-      <h3 className="mt-4 text-xl font-extrabold text-brand-deep">{title}</h3>
-      <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
-        {message}
-      </p>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="mt-5 inline-flex h-10 items-center gap-2 rounded-full bg-brand-deep px-5 text-xs font-bold text-white transition-colors hover:bg-primary"
-      >
-        <RefreshCw className="size-3.5" />
-        Try again
-      </button>
-    </div>
-  );
-}
-
-function OffersError({
-  message,
-  onRetry,
-}: {
-  message: string;
-  onRetry: () => void;
-}) {
-  return (
-    <div className="mt-10 flex flex-col items-center rounded-[2rem] border border-white/15 bg-white/5 px-6 py-12 text-center backdrop-blur">
-      <span className="grid size-14 place-items-center rounded-2xl bg-rose-400/15 text-rose-200">
-        <CircleAlert className="size-6" />
-      </span>
-      <h3 className="mt-4 text-xl font-extrabold">
-        Special offers are taking a short break
-      </h3>
-      <p className="mt-2 max-w-md text-sm leading-relaxed text-white/65">
-        {message}
-      </p>
-      <div className="mt-5 flex flex-wrap justify-center gap-2.5">
-        <button
-          type="button"
-          onClick={onRetry}
-          className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-5 text-xs font-extrabold text-brand-deep transition-transform hover:-translate-y-0.5"
-        >
-          <RefreshCw className="size-3.5" />
-          Try again
-        </button>
-        <Link
-          href="/shop"
-          className="inline-flex h-10 items-center gap-2 rounded-full border border-white/20 px-5 text-xs font-bold text-white transition-colors hover:bg-white/10"
-        >
-          Browse the shop
-          <ArrowRight className="size-3.5" />
-        </Link>
       </div>
     </div>
   );

@@ -920,8 +920,12 @@ export function ManagerDashboard({
                   </div>
                 ) : overviewQuery.error ? (
                   <ErrorState
+                    eyebrow="Overview unavailable"
+                    title="Could not load store insights"
                     message={overviewQuery.error}
+                    hint="Retry to refresh your store metrics, or head home while the service reconnects."
                     onRetry={overviewQuery.refetch}
+                    showNavigation
                   />
                 ) : overview ? (
                   <div className="space-y-5">
@@ -966,8 +970,12 @@ export function ManagerDashboard({
                   </div>
                 ) : storeQuery.error ? (
                   <ErrorState
+                    eyebrow="Inventory unavailable"
+                    title="Could not load your store products"
                     message={storeQuery.error}
+                    hint="Retry to reload your live shelves, or return home while the catalogue reconnects."
                     onRetry={storeQuery.refetch}
+                    showNavigation
                   />
                 ) : storeData ? (
                   <div className="space-y-5">
@@ -1034,6 +1042,7 @@ export function ManagerDashboard({
                       storeProducts.length === 0 ? (
                         <EmptyState
                           icon={Package}
+                          eyebrow="Inventory"
                           title="No products yet"
                           description="Add your first product so shoppers can start ordering from your store."
                           action={
@@ -1050,6 +1059,7 @@ export function ManagerDashboard({
                       ) : (
                         <EmptyState
                           icon={Search}
+                          eyebrow="No results"
                           title="No matching products"
                           description={`No products match "${storeSearch.trim()}". Try another name or category.`}
                           action={
@@ -1162,8 +1172,12 @@ export function ManagerDashboard({
                   </div>
                 ) : ordersQuery.error ? (
                   <ErrorState
+                    eyebrow="Order queue unavailable"
+                    title="Could not load store orders"
                     message={ordersQuery.error}
+                    hint="Retry to refresh incoming orders, or head home while the order service reconnects."
                     onRetry={ordersQuery.refetch}
+                    showNavigation
                   />
                 ) : ordersData ? (
                   <div className="space-y-5">
@@ -1221,6 +1235,7 @@ export function ManagerDashboard({
                     {filteredOrders.length === 0 ? (
                       <EmptyState
                         icon={Inbox}
+                        eyebrow={orders.length === 0 ? "Order queue" : "No results"}
                         title={
                           orders.length === 0
                             ? "No orders yet"
@@ -1285,8 +1300,12 @@ export function ManagerDashboard({
                   </div>
                 ) : profileQuery.error ? (
                   <ErrorState
+                    eyebrow="Profile unavailable"
+                    title="Could not load your manager profile"
                     message={profileQuery.error}
+                    hint="Retry to reload your account details, or return home and try again shortly."
                     onRetry={profileQuery.refetch}
+                    showNavigation
                   />
                 ) : profileData ? (
                   <ProfileEditor

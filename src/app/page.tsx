@@ -11,6 +11,7 @@ import {
 import { AnimatedLink } from "@/components/animated-link";
 import { HeroSlider } from "@/components/hero-slider";
 import { HomeProductSections } from "@/components/home/home-products";
+import { Floating } from "@/components/motion-ui";
 import { Reveal } from "@/components/reveal";
 import { categories } from "@/lib/products";
 import { cn } from "@/lib/utils";
@@ -75,17 +76,73 @@ const steps = [
   },
 ];
 
+const marqueeItems = [
+  { emoji: "🥬", label: "Farm-fresh daily" },
+  { emoji: "🍓", label: "Peak-season picks" },
+  { emoji: "🚚", label: "60-minute delivery" },
+  { emoji: "🌱", label: "500+ local farms" },
+  { emoji: "🧺", label: "Zero-waste packing" },
+  { emoji: "💚", label: "Fair local prices" },
+];
+
 export default function Home() {
   return (
     <div>
       {/* Hero slider */}
       <HeroSlider />
 
+      {/* Freshness ribbon */}
+      <div className="relative mt-8 overflow-hidden border-y border-primary/10 bg-brand-deep py-3 text-white sm:mt-10">
+        <div className="animate-marquee flex w-max">
+          {[0, 1].map((copy) => (
+            <div
+              key={copy}
+              aria-hidden={copy === 1}
+              className="flex shrink-0 items-center gap-8 pr-8"
+            >
+              {marqueeItems.map((item) => (
+                <span
+                  key={item.label}
+                  className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-white/85"
+                >
+                  <span aria-hidden className="text-base">
+                    {item.emoji}
+                  </span>
+                  {item.label}
+                  <span
+                    aria-hidden
+                    className="ml-4 size-1.5 rounded-full bg-brand-lime/70"
+                  />
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+
       {/* Categories */}
       <section
         id="categories"
-        className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8 lg:py-24"
+        className="relative mx-auto max-w-7xl overflow-hidden px-4 py-16 sm:px-6 sm:py-20 lg:px-8 lg:py-24"
       >
+        <Floating
+          className="pointer-events-none absolute right-6 top-12 hidden text-4xl drop-shadow-sm lg:block"
+          y={14}
+          rotate={8}
+          duration={5.2}
+        >
+          🥦
+        </Floating>
+        <Floating
+          className="pointer-events-none absolute bottom-14 left-4 hidden text-3xl drop-shadow-sm xl:block"
+          y={-10}
+          rotate={-7}
+          duration={6.2}
+          delay={0.6}
+        >
+          🍋
+        </Floating>
+
         <Reveal className="mx-auto max-w-2xl text-center">
           <span className="text-xs font-bold uppercase tracking-[0.2em] text-primary">
             Explore the aisles

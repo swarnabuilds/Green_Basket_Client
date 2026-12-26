@@ -196,7 +196,8 @@ export default function ResetPasswordPage() {
         <button
           type="submit"
           disabled={loading}
-          className="group inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-deep text-sm font-bold text-white shadow-lg shadow-emerald-950/15 transition-all hover:-translate-y-0.5 hover:bg-primary active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-70"
+          aria-busy={loading}
+          className={`group inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-deep text-sm font-bold text-white shadow-lg shadow-emerald-950/15 transition-all hover:-translate-y-0.5 hover:bg-primary active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-70 ${loading ? "btn-loading" : ""}`}
         >
           {loading ? (
             <>

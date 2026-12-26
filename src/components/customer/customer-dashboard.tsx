@@ -126,6 +126,7 @@ function CustomerRecentOrders({
         <div className="mt-5">
           <EmptyState
             icon={Inbox}
+            eyebrow="Order feed"
             title="No orders yet"
             description="Your first GreenBasket order will appear here with live delivery updates."
             action={
@@ -574,8 +575,12 @@ export function CustomerDashboard({
                   </div>
                 ) : overviewQuery.error ? (
                   <ErrorState
+                    eyebrow="Overview unavailable"
+                    title="Could not load your account overview"
                     message={overviewQuery.error}
+                    hint="Retry to refresh your orders and spending summary, or head home while the service reconnects."
                     onRetry={overviewQuery.refetch}
+                    showNavigation
                   />
                 ) : overview ? (
                   <div className="space-y-5">
@@ -734,8 +739,12 @@ export function CustomerDashboard({
                   </div>
                 ) : ordersQuery.error ? (
                   <ErrorState
+                    eyebrow="Orders unavailable"
+                    title="Could not load your orders"
                     message={ordersQuery.error}
+                    hint="Retry to refresh your order history, or return home while the order service reconnects."
                     onRetry={ordersQuery.refetch}
+                    showNavigation
                   />
                 ) : ordersData ? (
                   <div className="space-y-5">
@@ -798,6 +807,7 @@ export function CustomerDashboard({
                     {filteredOrders.length === 0 ? (
                       <EmptyState
                         icon={Inbox}
+                        eyebrow={orders.length === 0 ? "Order history" : "No results"}
                         title={
                           orders.length === 0
                             ? "No orders yet"
@@ -864,8 +874,12 @@ export function CustomerDashboard({
                   </div>
                 ) : profileQuery.error ? (
                   <ErrorState
+                    eyebrow="Profile unavailable"
+                    title="Could not load your profile"
                     message={profileQuery.error}
+                    hint="Retry to reload your account details, or head home while the service reconnects."
                     onRetry={profileQuery.refetch}
+                    showNavigation
                   />
                 ) : profileData ? (
                   <ProfileEditor

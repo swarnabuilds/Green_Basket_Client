@@ -420,7 +420,11 @@ export function ProfileEditor({
               <button
                 type="submit"
                 disabled={!dirty || busy}
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-brand-deep px-6 text-xs font-bold text-white shadow-lg shadow-emerald-950/10 transition-all hover:bg-primary disabled:pointer-events-none disabled:opacity-50"
+                aria-busy={saving}
+                className={cn(
+                  "inline-flex h-11 items-center justify-center gap-2 rounded-full bg-brand-deep px-6 text-xs font-bold text-white shadow-lg shadow-emerald-950/10 transition-all hover:bg-primary disabled:pointer-events-none disabled:opacity-50",
+                  saving && "btn-loading",
+                )}
               >
                 {saving ? (
                   <Spinner className="size-3.5" />

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowRight,
   Minus,
@@ -17,7 +18,6 @@ import {
   EmptyState,
   ErrorState,
   ProductThumb,
-  Skeleton,
   formatPrice,
 } from "@/components/dashboard/shared";
 import {
@@ -39,20 +39,52 @@ type CartPanelProps = {
 
 function CartSkeleton() {
   return (
-    <div className="grid gap-6 lg:grid-cols-[1.55fr_1fr] lg:items-start">
-      <div className="space-y-4 rounded-3xl border border-border/70 bg-card p-5">
+    <div
+      role="status"
+      aria-live="polite"
+      aria-busy="true"
+      aria-label="Loading your basket"
+      className="grid gap-6 lg:grid-cols-[1.55fr_1fr] lg:items-start"
+    >
+      <span className="sr-only">Loading your basket…</span>
+      <div className="space-y-4 rounded-3xl border border-border/70 bg-card p-5 shadow-sm">
         {Array.from({ length: 3 }).map((_, index) => (
           <div key={index} className="flex items-center gap-4">
-            <Skeleton className="size-20 shrink-0 rounded-2xl" />
+            <div className="skeleton-shimmer size-20 shrink-0 rounded-2xl" />
             <div className="flex-1 space-y-2.5">
-              <div className="h-4 w-2/5 animate-pulse rounded-full bg-secondary" />
-              <div className="h-3 w-3/5 animate-pulse rounded-full bg-secondary/70" />
-              <div className="h-8 w-28 animate-pulse rounded-full bg-secondary" />
+              <div className="skeleton-shimmer h-4 w-2/5 rounded-full" />
+              <div className="skeleton-shimmer h-3 w-3/5 rounded-full opacity-70" />
+              <div className="skeleton-shimmer h-8 w-28 rounded-full" />
             </div>
+            <div className="skeleton-shimmer hidden h-6 w-16 rounded-full sm:block" />
           </div>
         ))}
       </div>
-      <Skeleton className="h-80" />
+      <div className="relative overflow-hidden rounded-3xl border border-border/70 bg-card p-5 shadow-sm">
+        <div className="skeleton-shimmer h-5 w-32 rounded-full" />
+        <div className="mt-5 space-y-3.5">
+          <div className="flex items-center justify-between gap-4">
+            <div className="skeleton-shimmer h-3.5 w-24 rounded-full" />
+            <div className="skeleton-shimmer h-3.5 w-14 rounded-full" />
+          </div>
+          <div className="flex items-center justify-between gap-4">
+            <div className="skeleton-shimmer h-3.5 w-28 rounded-full" />
+            <div className="skeleton-shimmer h-3.5 w-12 rounded-full" />
+          </div>
+          <div className="flex items-center justify-between gap-4">
+            <div className="skeleton-shimmer h-3.5 w-20 rounded-full" />
+            <div className="skeleton-shimmer h-3.5 w-16 rounded-full" />
+          </div>
+        </div>
+        <div className="mt-5 border-t border-dashed border-border pt-4">
+          <div className="flex items-center justify-between gap-4">
+            <div className="skeleton-shimmer h-5 w-20 rounded-full" />
+            <div className="skeleton-shimmer h-7 w-24 rounded-lg" />
+          </div>
+        </div>
+        <div className="skeleton-shimmer mt-5 h-12 w-full rounded-full" />
+        <div className="skeleton-shimmer mx-auto mt-3 h-3 w-2/3 rounded-full opacity-70" />
+      </div>
     </div>
   );
 }
@@ -74,13 +106,23 @@ export function CartPanel({
   if (!hydrated || loading) return <CartSkeleton />;
 
   if (error) {
-    return <ErrorState message={error} onRetry={refetch} />;
+    return (
+      <ErrorState
+        eyebrow="Basket sync failed"
+        title="We could not load your basket"
+        message={error}
+        hint="Your saved basket is safe. Retry the connection, or head home to keep browsing."
+        onRetry={refetch}
+        showNavigation
+      />
+    );
   }
 
   if (entries.length === 0 && missing.length === 0) {
     return (
       <EmptyState
         icon={ShoppingBasket}
+        eyebrow="Your basket"
         title="Your basket is empty"
         description="Fresh picks are waiting for you. Browse the market and add something delicious to your basket."
         action={
@@ -121,6 +163,10 @@ export function CartPanel({
     0,
     FREE_DELIVERY_THRESHOLD - subtotal,
   );
+  const freeDeliveryProgress = Math.min(
+    100,
+    Math.round((subtotal / FREE_DELIVERY_THRESHOLD) * 100),
+  );
 
   const handleRemove = (productId: string, name: string) => {
     removeFromCart(productId);
@@ -144,32 +190,41 @@ export function CartPanel({
     <div className="grid gap-6 lg:grid-cols-[1.55fr_1fr] lg:items-start">
       {/* Left: items */}
       <div className="space-y-4">
-        {missing.length > 0 && (
-          <div className="flex flex-col gap-3 rounded-3xl border border-amber-300/70 bg-amber-50/80 p-4 sm:flex-row sm:items-center">
-            <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-amber-500/15 text-amber-700">
-              <TriangleAlert className="size-5" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-bold text-amber-900">
-                {missing.length}{" "}
-                {missing.length === 1 ? "item is" : "items are"} no longer
-                available
-              </p>
-              <p className="mt-0.5 text-xs leading-relaxed text-amber-800/80">
-                They may have been removed by the store. Remove them to continue
-                with the rest of your basket.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={handleRemoveMissing}
-              className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-amber-600 px-4 text-xs font-bold text-white transition-colors hover:bg-amber-700"
+        <AnimatePresence initial={false}>
+          {missing.length > 0 && (
+            <motion.div
+              initial={{ opacity: 0, y: -16, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -12, scale: 0.97 }}
+              transition={{ type: "spring", stiffness: 320, damping: 26 }}
+              className="flex flex-col gap-3 rounded-3xl border border-amber-300/70 bg-amber-50/80 p-4 sm:flex-row sm:items-center"
             >
-              <Trash2 className="size-3.5" />
-              Remove unavailable
-            </button>
-          </div>
-        )}
+              <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-amber-500/15 text-amber-700">
+                <TriangleAlert className="size-5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-bold text-amber-900">
+                  {missing.length}{" "}
+                  {missing.length === 1 ? "item is" : "items are"} no longer
+                  available
+                </p>
+                <p className="mt-0.5 text-xs leading-relaxed text-amber-800/80">
+                  They may have been removed by the store. Remove them to
+                  continue with the rest of your basket.
+                </p>
+              </div>
+              <motion.button
+                type="button"
+                onClick={handleRemoveMissing}
+                whileTap={{ scale: 0.95 }}
+                className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-amber-600 px-4 text-xs font-bold text-white transition-colors hover:bg-amber-700"
+              >
+                <Trash2 className="size-3.5" />
+                Remove unavailable
+              </motion.button>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {entries.length > 0 && (
           <div className="overflow-hidden rounded-3xl border border-border/70 bg-card shadow-sm">
@@ -182,13 +237,20 @@ export function CartPanel({
                   Prices and stock are live from the stores.
                 </p>
               </div>
-              <span className="shrink-0 rounded-full bg-secondary px-3 py-1 text-[11px] font-bold text-muted-foreground">
+              <motion.span
+                key={totalItems}
+                initial={{ scale: 0.8, opacity: 0.5 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ type: "spring", stiffness: 480, damping: 18 }}
+                className="shrink-0 rounded-full bg-secondary px-3 py-1 text-[11px] font-bold text-muted-foreground"
+              >
                 {totalItems} {totalItems === 1 ? "item" : "items"}
-              </span>
+              </motion.span>
             </div>
 
             <ul className="divide-y divide-border/60">
-              {entries.map(({ product, quantity }) => {
+              <AnimatePresence mode="popLayout">
+                {entries.map(({ product, quantity }, index) => {
                 const originalPrice = product.price;
                 const unitPrice = product.effectivePrice ?? product.price;
                 const discounted = unitPrice < originalPrice;
@@ -199,8 +261,23 @@ export function CartPanel({
                 const maxQuantity = outOfStock ? 0 : Math.min(99, stock);
 
                 return (
-                  <li
+                  <motion.li
                     key={product.id}
+                    layout
+                    initial={{ opacity: 0, y: 20, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{
+                      opacity: 0,
+                      x: -28,
+                      scale: 0.94,
+                      transition: { duration: 0.2, ease: "easeIn" },
+                    }}
+                    transition={{
+                      type: "spring",
+                      stiffness: 300,
+                      damping: 28,
+                      delay: Math.min(index, 5) * 0.04,
+                    }}
                     className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-5"
                   >
                     <ProductThumb
@@ -267,49 +344,74 @@ export function CartPanel({
 
                       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
                         <div className="inline-flex items-center rounded-full border border-border bg-background p-1">
-                          <button
+                          <motion.button
                             type="button"
                             onClick={() =>
                               updateQuantity(product.id, quantity - 1)
                             }
                             disabled={quantity <= 1}
                             aria-label={`Decrease quantity of ${product.name}`}
+                            whileHover={{ scale: 1.08 }}
+                            whileTap={{ scale: 0.88 }}
+                            transition={{ type: "spring", stiffness: 520, damping: 20 }}
                             className="grid size-8 place-items-center rounded-full text-foreground transition-colors hover:bg-secondary disabled:pointer-events-none disabled:opacity-40"
                           >
                             <Minus className="size-3.5" />
-                          </button>
+                          </motion.button>
                           <span
                             aria-live="polite"
-                            className="w-9 text-center text-sm font-extrabold text-brand-deep"
+                            className="flex w-9 justify-center overflow-hidden"
                           >
-                            {quantity}
+                            <AnimatePresence mode="popLayout" initial={false}>
+                              <motion.span
+                                key={quantity}
+                                initial={{ y: 16, opacity: 0, scale: 0.7 }}
+                                animate={{ y: 0, opacity: 1, scale: 1 }}
+                                exit={{ y: -16, opacity: 0, scale: 0.7 }}
+                                transition={{
+                                  type: "spring",
+                                  stiffness: 480,
+                                  damping: 24,
+                                }}
+                                className="inline-block text-sm font-extrabold tabular-nums text-brand-deep"
+                              >
+                                {quantity}
+                              </motion.span>
+                            </AnimatePresence>
                           </span>
-                          <button
+                          <motion.button
                             type="button"
                             onClick={() =>
                               updateQuantity(product.id, quantity + 1)
                             }
                             disabled={outOfStock || quantity >= maxQuantity}
                             aria-label={`Increase quantity of ${product.name}`}
+                            whileHover={{ scale: 1.08 }}
+                            whileTap={{ scale: 0.88 }}
+                            transition={{ type: "spring", stiffness: 520, damping: 20 }}
                             className="grid size-8 place-items-center rounded-full text-foreground transition-colors hover:bg-secondary disabled:pointer-events-none disabled:opacity-40"
                           >
                             <Plus className="size-3.5" />
-                          </button>
+                          </motion.button>
                         </div>
 
-                        <button
+                        <motion.button
                           type="button"
                           onClick={() => handleRemove(product.id, product.name)}
+                          whileHover={{ scale: 1.04 }}
+                          whileTap={{ scale: 0.94 }}
+                          transition={{ type: "spring", stiffness: 480, damping: 22 }}
                           className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-bold text-rose-600 transition-colors hover:bg-rose-500/10"
                         >
                           <Trash2 className="size-3.5" />
                           Remove
-                        </button>
+                        </motion.button>
                       </div>
                     </div>
-                  </li>
+                  </motion.li>
                 );
               })}
+              </AnimatePresence>
             </ul>
           </div>
         )}
@@ -322,26 +424,54 @@ export function CartPanel({
             <h2 className="text-base font-extrabold text-brand-deep sm:text-lg">
               Order summary
             </h2>
-            <span className="rounded-full bg-primary/10 px-3 py-1 text-[11px] font-bold text-primary">
+            <motion.span
+              key={totalItems}
+              initial={{ scale: 0.8, opacity: 0.5 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ type: "spring", stiffness: 480, damping: 18 }}
+              className="rounded-full bg-primary/10 px-3 py-1 text-[11px] font-bold text-primary"
+            >
               {totalItems} {totalItems === 1 ? "item" : "items"}
-            </span>
+            </motion.span>
           </div>
 
           <dl className="mt-5 space-y-3 text-sm">
             <div className="flex items-center justify-between gap-3">
               <dt className="text-muted-foreground">Subtotal</dt>
               <dd className="font-bold text-brand-deep">
-                {formatPrice(subtotal)}
+                <AnimatePresence mode="popLayout" initial={false}>
+                  <motion.span
+                    key={subtotal.toFixed(2)}
+                    initial={{ y: 10, opacity: 0 }}
+                    animate={{ y: 0, opacity: 1 }}
+                    exit={{ y: -10, opacity: 0 }}
+                    transition={{ type: "spring", stiffness: 460, damping: 26 }}
+                    className="inline-block tabular-nums"
+                  >
+                    {formatPrice(subtotal)}
+                  </motion.span>
+                </AnimatePresence>
               </dd>
             </div>
             <div className="flex items-center justify-between gap-3">
               <dt className="text-muted-foreground">Delivery</dt>
               <dd className="font-bold text-brand-deep">
-                {deliveryFee === 0 ? (
-                  <span className="text-primary">Free</span>
-                ) : (
-                  formatPrice(deliveryFee)
-                )}
+                <AnimatePresence mode="popLayout" initial={false}>
+                  <motion.span
+                    key={deliveryFee === 0 ? "free" : deliveryFee.toFixed(2)}
+                    initial={{ y: 10, opacity: 0 }}
+                    animate={{ y: 0, opacity: 1 }}
+                    exit={{ y: -10, opacity: 0 }}
+                    transition={{ type: "spring", stiffness: 460, damping: 26 }}
+                    className="inline-block"
+                  >
+                    {deliveryFee === 0 ? (
+                      <span className="text-primary">Free</span>
+                    ) : (
+                      formatPrice(deliveryFee)
+                    )}
+                  </motion.span>
+                </AnimatePresence>
               </dd>
             </div>
             <div className="border-t border-dashed border-border pt-3">
@@ -350,7 +480,22 @@ export function CartPanel({
                   Total
                 </dt>
                 <dd className="text-2xl font-extrabold tracking-tight text-brand-deep">
-                  {formatPrice(total)}
+                  <AnimatePresence mode="popLayout" initial={false}>
+                    <motion.span
+                      key={total.toFixed(2)}
+                      initial={{ y: 16, opacity: 0, scale: 0.82 }}
+                      animate={{ y: 0, opacity: 1, scale: 1 }}
+                      exit={{ y: -16, opacity: 0, scale: 0.82 }}
+                      transition={{
+                        type: "spring",
+                        stiffness: 420,
+                        damping: 22,
+                      }}
+                      className="inline-block tabular-nums"
+                    >
+                      {formatPrice(total)}
+                    </motion.span>
+                  </AnimatePresence>
                 </dd>
               </div>
               <p className="mt-1 text-right text-[11px] text-muted-foreground">
@@ -362,47 +507,70 @@ export function CartPanel({
           </dl>
 
           <div className="mt-4 h-2 overflow-hidden rounded-full bg-secondary">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-lime-400 transition-all duration-500"
-              style={{
-                width: `${Math.min(
-                  100,
-                  Math.round((subtotal / FREE_DELIVERY_THRESHOLD) * 100),
-                )}%`,
-              }}
+            <motion.div
+              className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-lime-400"
+              initial={false}
+              animate={{ width: `${freeDeliveryProgress}%` }}
+              transition={{ type: "spring", stiffness: 140, damping: 22 }}
             />
           </div>
 
-          {multiStore && (
-            <div className="mt-4 flex gap-2.5 rounded-2xl border border-amber-300/70 bg-amber-50/80 p-3.5 text-[11px] font-semibold leading-relaxed text-amber-800">
-              <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600" />
-              <span>
-                Your basket has items from {stores.length} stores (
-                {stores.join(", ")}). Please check out one store at a time.
-              </span>
-            </div>
-          )}
+          <AnimatePresence initial={false}>
+            {multiStore && (
+              <motion.div
+                initial={{ opacity: 0, height: 0, y: -6 }}
+                animate={{ opacity: 1, height: "auto", y: 0 }}
+                exit={{ opacity: 0, height: 0, y: -6 }}
+                transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                className="overflow-hidden"
+              >
+                <div className="mt-4 flex gap-2.5 rounded-2xl border border-amber-300/70 bg-amber-50/80 p-3.5 text-[11px] font-semibold leading-relaxed text-amber-800">
+                  <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600" />
+                  <span>
+                    Your basket has items from {stores.length} stores (
+                    {stores.join(", ")}). Please check out one store at a time.
+                  </span>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
-          {stockIssues && (
-            <div className="mt-4 flex gap-2.5 rounded-2xl border border-rose-200/70 bg-rose-50/70 p-3.5 text-[11px] font-semibold leading-relaxed text-rose-700">
-              <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-              <span>
-                Some items are unavailable or exceed available stock. Update
-                your basket to continue.
-              </span>
-            </div>
-          )}
+          <AnimatePresence initial={false}>
+            {stockIssues && (
+              <motion.div
+                initial={{ opacity: 0, height: 0, y: -6 }}
+                animate={{ opacity: 1, height: "auto", y: 0 }}
+                exit={{ opacity: 0, height: 0, y: -6 }}
+                transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                className="overflow-hidden"
+              >
+                <div className="mt-4 flex gap-2.5 rounded-2xl border border-rose-200/70 bg-rose-50/70 p-3.5 text-[11px] font-semibold leading-relaxed text-rose-700">
+                  <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+                  <span>
+                    Some items are unavailable or exceed available stock. Update
+                    your basket to continue.
+                  </span>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           <div className="mt-5 space-y-2.5">
             {showCheckout &&
               (canCheckout ? (
-                <Link
-                  href={checkoutHref}
-                  className="group inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-brand-deep px-5 text-sm font-extrabold text-white shadow-lg shadow-emerald-950/15 transition-all hover:-translate-y-0.5 hover:bg-primary"
+                <motion.div
+                  whileHover={{ y: -2, scale: 1.01 }}
+                  whileTap={{ scale: 0.985 }}
+                  transition={{ type: "spring", stiffness: 420, damping: 24 }}
                 >
-                  Proceed to Checkout
-                  <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
-                </Link>
+                  <Link
+                    href={checkoutHref}
+                    className="group inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-brand-deep px-5 text-sm font-extrabold text-white shadow-lg shadow-emerald-950/15 transition-colors hover:bg-primary"
+                  >
+                    Proceed to Checkout
+                    <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+                  </Link>
+                </motion.div>
               ) : (
                 <button
                   type="button"
@@ -413,12 +581,18 @@ export function CartPanel({
                   <ArrowRight className="size-4" />
                 </button>
               ))}
-            <Link
-              href={continueHref}
-              className="inline-flex h-11 w-full items-center justify-center rounded-full border border-border bg-background px-5 text-xs font-bold text-brand-deep transition-colors hover:bg-secondary"
+            <motion.div
+              whileHover={{ y: -1 }}
+              whileTap={{ scale: 0.985 }}
+              transition={{ type: "spring", stiffness: 420, damping: 24 }}
             >
-              Continue shopping
-            </Link>
+              <Link
+                href={continueHref}
+                className="inline-flex h-11 w-full items-center justify-center rounded-full border border-border bg-background px-5 text-xs font-bold text-brand-deep transition-colors hover:bg-secondary"
+              >
+                Continue shopping
+              </Link>
+            </motion.div>
           </div>
 
           <div className="mt-5 space-y-2 border-t border-border/70 pt-4 text-[11px] font-medium text-muted-foreground">

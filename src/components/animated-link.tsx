@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { motion, useReducedMotion } from "motion/react";
 
 export function AnimatedLink({
   href,
@@ -8,11 +9,18 @@ export function AnimatedLink({
   children,
   ...rest
 }: React.ComponentProps<typeof Link>) {
+  const reduce = useReducedMotion();
+
   return (
-    <span className="inline-flex transition-transform duration-200 ease-out hover:scale-[1.025] active:scale-[0.975]">
+    <motion.span
+      className="inline-flex"
+      whileHover={reduce ? undefined : { scale: 1.03, y: -1 }}
+      whileTap={reduce ? undefined : { scale: 0.97 }}
+      transition={{ type: "spring", stiffness: 420, damping: 24 }}
+    >
       <Link href={href} className={className} {...rest}>
         {children}
       </Link>
-    </span>
+    </motion.span>
   );
 }

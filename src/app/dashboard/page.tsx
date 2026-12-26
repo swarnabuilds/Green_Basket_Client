@@ -5,30 +5,14 @@ import { ArrowRight, Lock } from "lucide-react";
 import { AdminDashboard } from "@/components/admin/admin-dashboard";
 import { CustomerDashboard } from "@/components/customer/customer-dashboard";
 import { ManagerDashboard } from "@/components/manager/manager-dashboard";
+import { DashboardLoadingScreen } from "@/components/system-states";
 import { authClient } from "@/lib/auth-client";
 import { resolveRole } from "@/lib/auth-role";
-
-function DashboardLoading() {
-  return (
-    <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-      <div className="h-44 animate-pulse rounded-[2.25rem] bg-muted" />
-      <div className="mt-6 h-14 animate-pulse rounded-2xl bg-muted" />
-      <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {[0, 1, 2, 3].map((item) => (
-          <div
-            key={item}
-            className="h-40 animate-pulse rounded-3xl border border-border/70 bg-card"
-          />
-        ))}
-      </div>
-    </div>
-  );
-}
 
 export default function DashboardPage() {
   const { data: session, isPending, error, refetch } = authClient.useSession();
 
-  if (isPending) return <DashboardLoading />;
+  if (isPending) return <DashboardLoadingScreen />;
 
   if (!session?.user) {
     return (

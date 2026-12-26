@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   ArrowRight,
   ChevronDown,
@@ -16,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { Logo } from "@/components/logo";
+import { ScrollProgress } from "@/components/motion-ui";
 import { authClient } from "@/lib/auth-client";
 import { getInitials } from "@/lib/format";
 import { resolveRole, roleLabels } from "@/lib/auth-role";
@@ -33,6 +35,7 @@ export function Navbar() {
   const { data: session, isPending } = authClient.useSession();
   const user = session?.user;
   const cartCount = useCartCount();
+  const reduceMotion = useReducedMotion();
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -87,10 +90,25 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-50">
+      <ScrollProgress />
       <div className="hidden bg-brand-deep text-white sm:block">
         <div className="mx-auto flex h-9 max-w-7xl items-center justify-between gap-4 px-4 text-[11px] font-medium sm:px-6 lg:px-8">
           <p className="flex items-center gap-1.5">
-            <Sparkles className="size-3.5 text-brand-lime" />
+            <motion.span
+              className="inline-flex"
+              animate={
+                reduceMotion
+                  ? undefined
+                  : { rotate: [0, 14, -8, 0], scale: [1, 1.18, 1] }
+              }
+              transition={{
+                duration: 4.5,
+                repeat: Infinity,
+                ease: "easeInOut",
+              }}
+            >
+              <Sparkles className="size-3.5 text-brand-lime" />
+            </motion.span>
             Free delivery on orders over $40
           </p>
           <p className="hidden items-center gap-1.5 text-white/75 md:flex">
@@ -108,41 +126,81 @@ export function Navbar() {
           <Logo />
 
           <div className="hidden items-center gap-1 rounded-full border border-border/70 bg-card/70 p-1 shadow-sm lg:flex">
-            {links.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                aria-current={isActive(link.href) ? "page" : undefined}
-                className={cn(
-                  "rounded-full px-4 py-2 text-sm font-semibold transition-all duration-200",
-                  isActive(link.href)
-                    ? "bg-brand-deep text-white shadow-sm"
-                    : "text-muted-foreground hover:bg-secondary hover:text-foreground",
-                )}
-              >
-                {link.label}
-              </Link>
-            ))}
+            {links.map((link) => {
+              const active = isActive(link.href);
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "relative rounded-full px-4 py-2 text-sm font-semibold transition-colors duration-200",
+                    active
+                      ? "text-white"
+                      : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+                  )}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="nav-active-pill"
+                      className="absolute inset-0 rounded-full bg-brand-deep shadow-sm"
+                      transition={{
+                        type: "spring",
+                        stiffness: 380,
+                        damping: 30,
+                      }}
+                    />
+                  )}
+                  <span className="relative z-10">{link.label}</span>
+                </Link>
+              );
+            })}
           </div>
 
           <div className="flex items-center gap-2">
             <Link
               href="/cart"
               aria-label={`Shopping cart with ${cartCount} ${cartCount === 1 ? "item" : "items"}`}
-              className="relative grid size-10 place-items-center rounded-full border border-border/70 bg-card/80 text-foreground transition-all hover:border-primary/40 hover:bg-secondary hover:text-primary sm:size-11"
+              className="relative grid size-10 place-items-center rounded-full border border-border/70 bg-card/80 text-foreground transition-colors hover:border-primary/40 hover:bg-secondary hover:text-primary sm:size-11"
             >
-              <ShoppingBag className="size-[18px]" />
-              <span
+              <motion.span
+                className="grid place-items-center"
+                whileHover={reduceMotion ? undefined : { rotate: -8, scale: 1.08 }}
+                whileTap={reduceMotion ? undefined : { scale: 0.9 }}
+                transition={{ type: "spring", stiffness: 420, damping: 18 }}
+              >
+                <ShoppingBag className="size-[18px]" />
+              </motion.span>
+              <AnimatePresence>
+                {cartCount > 0 && (
+                  <motion.span
+                    key={`cart-ping-${cartCount}`}
+                    aria-hidden
+                    initial={{ scale: 0.7, opacity: 0.55 }}
+                    animate={{ scale: 2.1, opacity: 0 }}
+                    transition={{ duration: 0.55, ease: "easeOut" }}
+                    className="pointer-events-none absolute inset-0 rounded-full bg-primary/35"
+                  />
+                )}
+              </AnimatePresence>
+              <motion.span
                 key={cartCount}
+                initial={
+                  reduceMotion
+                    ? false
+                    : { scale: 0.35, rotate: -25, y: -4 }
+                }
+                animate={{ scale: 1, rotate: 0, y: 0 }}
+                transition={{ type: "spring", stiffness: 520, damping: 14 }}
                 className={cn(
-                  "animate-cart-pop absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full px-1.5 text-[10px] font-bold leading-5 shadow-sm",
+                  "pointer-events-none absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full px-1.5 text-[10px] font-bold leading-5 shadow-sm",
                   cartCount > 0
                     ? "bg-primary text-white"
                     : "bg-muted text-muted-foreground ring-1 ring-border",
                 )}
               >
                 {cartCount > 99 ? "99+" : cartCount}
-              </span>
+              </motion.span>
             </Link>
 
             {isPending ? (
@@ -162,19 +220,28 @@ export function Navbar() {
                   <span className="hidden max-w-24 truncate xl:block">
                     {user.name?.split(" ")[0] ?? "Account"}
                   </span>
-                  <ChevronDown
-                    className={cn(
-                      "size-4 text-muted-foreground transition-transform",
-                      profileOpen && "rotate-180",
-                    )}
-                  />
+                  <motion.span
+                    className="inline-flex"
+                    animate={{ rotate: profileOpen ? 180 : 0 }}
+                    transition={{ type: "spring", stiffness: 380, damping: 20 }}
+                  >
+                    <ChevronDown className="size-4 text-muted-foreground" />
+                  </motion.span>
                 </button>
 
-                {profileOpen && (
-                  <div
-                    role="menu"
-                    className="animate-pop-in absolute right-0 mt-2 w-68 rounded-2xl border border-border/70 bg-popover p-2 shadow-2xl shadow-emerald-950/10"
-                  >
+                <AnimatePresence>
+                  {profileOpen && (
+                    <motion.div
+                      role="menu"
+                      initial={{ opacity: 0, y: -8, scale: 0.95 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -6, scale: 0.97 }}
+                      transition={{
+                        duration: 0.18,
+                        ease: [0.22, 1, 0.36, 1],
+                      }}
+                      className="absolute right-0 mt-2 w-68 origin-top-right rounded-2xl border border-border/70 bg-popover p-2 shadow-2xl shadow-emerald-950/10"
+                    >
                     <div className="flex items-center gap-3 rounded-xl bg-secondary/60 p-3">
                       <span className="grid size-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-emerald-500 to-lime-500 text-sm font-extrabold text-white">
                         {getInitials(user.name)}
@@ -228,8 +295,9 @@ export function Navbar() {
                       <LogOut className="size-4" />
                       {signingOut ? "Signing out..." : "Log out"}
                     </button>
-                  </div>
-                )}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
             ) : (
               <div className="hidden items-center gap-2 lg:flex">
@@ -261,9 +329,17 @@ export function Navbar() {
           </div>
         </nav>
 
-        {mobileOpen && (
-          <div className="animate-pop-in border-t border-border/60 bg-background/95 px-4 pb-5 pt-3 backdrop-blur-xl sm:px-6 lg:hidden">
-            <div className="flex flex-col gap-1">
+        <AnimatePresence>
+          {mobileOpen && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: "auto", opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+              className="overflow-hidden border-t border-border/60 bg-background/95 backdrop-blur-xl lg:hidden"
+            >
+              <div className="px-4 pb-5 pt-3 sm:px-6">
+              <div className="flex flex-col gap-1">
               {links.map((link) => (
                 <Link
                   key={link.href}
@@ -331,8 +407,10 @@ export function Navbar() {
                 </div>
               )}
             </div>
-          </div>
-        )}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </header>
   );
