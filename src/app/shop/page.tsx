@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import {
@@ -8,6 +8,8 @@ import {
   BadgePercent,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Leaf,
   ListFilter,
   PackageOpen,
@@ -59,6 +61,27 @@ const sortLabels: Record<string, string> = {
   discount: "Biggest discount",
 };
 
+const PAGE_SIZE = 12;
+
+type PageToken = number | "ellipsis";
+
+function buildPageTokens(current: number, total: number): PageToken[] {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, index) => index + 1);
+  }
+
+  const tokens: PageToken[] = [1];
+  const left = Math.max(2, current - 1);
+  const right = Math.min(total - 1, current + 1);
+
+  if (left > 2) tokens.push("ellipsis");
+  for (let page = left; page <= right; page += 1) tokens.push(page);
+  if (right < total - 1) tokens.push("ellipsis");
+  tokens.push(total);
+
+  return tokens;
+}
+
 function effectivePrice(product: Product) {
   if (product.effectivePrice !== undefined) return product.effectivePrice;
   if (
@@ -82,6 +105,8 @@ export default function ShopPage() {
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("featured");
+  const [page, setPage] = useState(1);
+  const resultsRef = useRef<HTMLDivElement | null>(null);
 
   const loadProducts = useCallback(
     (signal: AbortSignal) => getProducts(signal),
@@ -166,10 +191,28 @@ export default function ShopPage() {
     normalizedQuery.length > 0 ||
     sort !== "featured";
 
+  const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pageStart = (currentPage - 1) * PAGE_SIZE;
+  const paginated = sorted.slice(pageStart, pageStart + PAGE_SIZE);
+  const rangeStart = sorted.length === 0 ? 0 : pageStart + 1;
+  const rangeEnd = Math.min(pageStart + PAGE_SIZE, sorted.length);
+
+  const goToPage = (nextPage: number) => {
+    const clamped = Math.min(Math.max(1, nextPage), totalPages);
+    setPage(clamped);
+    const node = resultsRef.current;
+    if (node) {
+      const top = node.getBoundingClientRect().top + window.scrollY - 120;
+      window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+    }
+  };
+
   const resetFilters = () => {
     setSelectedCategory("All");
     setQuery("");
     setSort("featured");
+    setPage(1);
   };
 
   /* ------------------------------ Hero stats ------------------------------ */
@@ -426,7 +469,10 @@ export default function ShopPage() {
                     <motion.button
                       key={filter.name}
                       type="button"
-                      onClick={() => setSelectedCategory(filter.name)}
+                      onClick={() => {
+                        setSelectedCategory(filter.name);
+                        setPage(1);
+                      }}
                       aria-pressed={isActive}
                       whileHover={{ y: -2 }}
                       whileTap={{ scale: 0.96 }}
@@ -503,14 +549,20 @@ export default function ShopPage() {
                   id="shop-search"
                   type="search"
                   value={query}
-                  onChange={(event) => setQuery(event.target.value)}
+                  onChange={(event) => {
+                    setQuery(event.target.value);
+                    setPage(1);
+                  }}
                   placeholder="Search products or stores..."
                   className="h-11 w-full rounded-full border border-border bg-background pl-10 pr-9 text-xs font-medium outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
                 />
                 {query.length > 0 && (
                   <button
                     type="button"
-                    onClick={() => setQuery("")}
+                    onClick={() => {
+                      setQuery("");
+                      setPage(1);
+                    }}
                     aria-label="Clear search"
                     className="absolute right-3 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-full bg-secondary text-muted-foreground transition-colors hover:text-foreground"
                   >
@@ -527,7 +579,10 @@ export default function ShopPage() {
                   <select
                     id="shop-sort"
                     value={sort}
-                    onChange={(event) => setSort(event.target.value)}
+                    onChange={(event) => {
+                      setSort(event.target.value);
+                      setPage(1);
+                    }}
                     className="h-11 w-full cursor-pointer appearance-none rounded-full border border-border bg-background pl-4 pr-9 text-xs font-bold text-brand-deep outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10 sm:w-52"
                   >
                     {Object.entries(sortLabels).map(([value, label]) => (
@@ -555,7 +610,7 @@ export default function ShopPage() {
         </motion.div>
 
         {/* Results heading */}
-        <div className="mt-8 flex flex-wrap items-end justify-between gap-3">
+        <div ref={resultsRef} className="mt-8 flex flex-wrap items-end justify-between gap-3 scroll-mt-28">
           <div>
             <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-primary">
               <Leaf className="size-3.5" />
@@ -567,6 +622,19 @@ export default function ShopPage() {
                 ({showPlaceholders ? "…" : sorted.length})
               </span>
             </h2>
+            {!showPlaceholders && sorted.length > 0 && (
+              <p className="mt-1.5 text-xs font-medium text-muted-foreground">
+                Showing{" "}
+                <span className="font-semibold text-brand-deep">
+                  {rangeStart}-{rangeEnd}
+                </span>{" "}
+                of{" "}
+                <span className="font-semibold text-brand-deep">
+                  {sorted.length}
+                </span>{" "}
+                products
+              </p>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -578,7 +646,10 @@ export default function ShopPage() {
                 </span>
                 <button
                   type="button"
-                  onClick={() => setQuery("")}
+                  onClick={() => {
+                      setQuery("");
+                      setPage(1);
+                    }}
                   aria-label="Clear search filter"
                   className="grid size-4 place-items-center rounded-full bg-secondary text-muted-foreground hover:text-foreground"
                 >
@@ -634,35 +705,126 @@ export default function ShopPage() {
         {showPlaceholders ? (
           <ProductGridSkeleton />
         ) : sorted.length > 0 ? (
-          <motion.div
-            layout
-            className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-          >
-            <AnimatePresence mode="popLayout">
-              {sorted.map((product, index) => (
-                <motion.div
-                  key={product.id}
-                  layout
-                  initial={{ opacity: 0, y: 26, scale: 0.95 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{
-                    opacity: 0,
-                    scale: 0.9,
-                    transition: { duration: 0.18, ease: "easeIn" },
-                  }}
-                  transition={{
-                    type: "spring",
-                    stiffness: 280,
-                    damping: 27,
-                    delay: Math.min(index, 8) * 0.04,
-                  }}
-                  className="h-full"
-                >
-                  <ProductCard product={product} className="h-full" />
-                </motion.div>
-              ))}
-            </AnimatePresence>
-          </motion.div>
+          <>
+            <motion.div
+              layout
+              className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+            >
+              <AnimatePresence mode="popLayout" initial={false}>
+                {paginated.map((product, index) => (
+                  <motion.div
+                    key={product.id}
+                    layout
+                    initial={{ opacity: 0, y: 26, scale: 0.95 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{
+                      opacity: 0,
+                      scale: 0.9,
+                      transition: { duration: 0.18, ease: "easeIn" },
+                    }}
+                    transition={{
+                      type: "spring",
+                      stiffness: 280,
+                      damping: 27,
+                      delay: Math.min(index, 8) * 0.04,
+                    }}
+                    className="h-full"
+                  >
+                    <ProductCard product={product} className="h-full" />
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+            </motion.div>
+
+            {totalPages > 1 && (
+              <nav
+                aria-label="Product pagination"
+                className="mt-10 flex flex-col items-center gap-4"
+              >
+                <div className="inline-flex flex-wrap items-center justify-center gap-1.5 rounded-full border border-border/70 bg-card/90 p-1.5 shadow-lg shadow-emerald-950/5 backdrop-blur">
+                  <button
+                    type="button"
+                    onClick={() => goToPage(currentPage - 1)}
+                    disabled={currentPage === 1}
+                    aria-label="Go to previous page"
+                    className={cn(
+                      "inline-flex h-10 items-center gap-1.5 rounded-full px-3.5 text-xs font-bold transition-all duration-200",
+                      currentPage === 1
+                        ? "cursor-not-allowed text-muted-foreground/40"
+                        : "text-brand-deep hover:bg-secondary hover:text-primary",
+                    )}
+                  >
+                    <ChevronLeft className="size-4" />
+                    <span className="hidden sm:inline">Prev</span>
+                  </button>
+
+                  <div className="flex items-center gap-1">
+                    {buildPageTokens(currentPage, totalPages).map((token, index) =>
+                      token === "ellipsis" ? (
+                        <span
+                          key={`ellipsis-${index}`}
+                          aria-hidden
+                          className="grid h-10 w-8 place-items-center text-sm font-bold text-muted-foreground/60"
+                        >
+                          …
+                        </span>
+                      ) : (
+                        <button
+                          key={token}
+                          type="button"
+                          onClick={() => goToPage(token)}
+                          aria-label={`Go to page ${token}`}
+                          aria-current={token === currentPage ? "page" : undefined}
+                          className={cn(
+                            "relative grid h-10 min-w-10 place-items-center rounded-full px-2 text-xs font-bold transition-all duration-200",
+                            token === currentPage
+                              ? "text-white"
+                              : "text-muted-foreground hover:bg-secondary hover:text-brand-deep",
+                          )}
+                        >
+                          {token === currentPage && (
+                            <motion.span
+                              layoutId="shop-pagination-active"
+                              className="absolute inset-0 rounded-full bg-brand-deep shadow-md shadow-emerald-950/20"
+                              transition={{
+                                type: "spring",
+                                stiffness: 420,
+                                damping: 30,
+                              }}
+                            />
+                          )}
+                          <span className="relative">{token}</span>
+                        </button>
+                      ),
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => goToPage(currentPage + 1)}
+                    disabled={currentPage === totalPages}
+                    aria-label="Go to next page"
+                    className={cn(
+                      "inline-flex h-10 items-center gap-1.5 rounded-full px-3.5 text-xs font-bold transition-all duration-200",
+                      currentPage === totalPages
+                        ? "cursor-not-allowed text-muted-foreground/40"
+                        : "text-brand-deep hover:bg-secondary hover:text-primary",
+                    )}
+                  >
+                    <span className="hidden sm:inline">Next</span>
+                    <ChevronRight className="size-4" />
+                  </button>
+                </div>
+
+                <p className="text-[11px] font-medium text-muted-foreground">
+                  Page{" "}
+                  <span className="font-semibold text-brand-deep">{currentPage}</span>{" "}
+                  of{" "}
+                  <span className="font-semibold text-brand-deep">{totalPages}</span>
+                </p>
+              </nav>
+            )}
+          </>
         ) : catalog.length === 0 ? (
           <EmptyState
             className="mt-6"
