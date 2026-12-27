@@ -874,6 +874,9 @@ export function AdminDashboard({
   const totalPaymentCount = overview
     ? overview.paymentBreakdown.reduce((sum, item) => sum + item.count, 0)
     : 0;
+  const topProductMax = overview
+    ? Math.max(...overview.topProducts.map((product) => product.revenue), 1)
+    : 1;
 
   const firstName = displayUser.name.trim().split(/\s+/)[0] || "Admin";
 
@@ -1326,6 +1329,87 @@ export function AdminDashboard({
                           </ul>
                         </div>
                       </div>
+                    </div>
+
+                    {/* Top products */}
+                    <div className="rounded-3xl border border-border/70 bg-card p-5 shadow-sm sm:p-6">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
+                            <TrendingUp className="size-3.5" />
+                            Bestsellers
+                          </span>
+                          <h2 className="mt-1.5 text-lg font-extrabold text-brand-deep">
+                            Top products by revenue
+                          </h2>
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            Aggregated from paid, non-cancelled order items.
+                          </p>
+                        </div>
+                        <span className="rounded-full bg-secondary px-2.5 py-1 text-[11px] font-bold text-muted-foreground">
+                          Top {overview.topProducts.length}
+                        </span>
+                      </div>
+
+                      {overview.topProducts.length === 0 ? (
+                        <div className="mt-5">
+                          <EmptyState
+                            compact
+                            icon={Package}
+                            eyebrow="Product insights"
+                            title="No product sales yet."
+                            description="Once a paid order is placed, bestsellers will be ranked here."
+                          />
+                        </div>
+                      ) : (
+                        <ul className="mt-5 space-y-4">
+                          {overview.topProducts.map((product, index) => {
+                            const share = Math.round(
+                              (product.revenue / topProductMax) * 100,
+                            );
+                            return (
+                              <li
+                                key={product.name}
+                                className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-4"
+                              >
+                                <div className="flex min-w-0 items-center gap-3">
+                                  <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-emerald-500 to-lime-400 text-xs font-extrabold text-white shadow-sm">
+                                    {index + 1}
+                                  </span>
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <p className="truncate text-sm font-bold text-brand-deep">
+                                        {product.name}
+                                      </p>
+                                      <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-bold text-muted-foreground">
+                                        {product.category}
+                                      </span>
+                                    </div>
+                                    <div className="mt-2 h-2 overflow-hidden rounded-full bg-secondary">
+                                      <div
+                                        className="bar-grow-x h-full rounded-full bg-gradient-to-r from-emerald-600 to-lime-400"
+                                        style={{
+                                          width: `${Math.max(share, 4)}%`,
+                                        }}
+                                      />
+                                    </div>
+                                    <p className="mt-1.5 text-[11px] font-medium text-muted-foreground">
+                                      {formatNumber(product.quantity)} units ·{" "}
+                                      {formatNumber(product.orders)}{" "}
+                                      {product.orders === 1
+                                        ? "order"
+                                        : "orders"}
+                                    </p>
+                                  </div>
+                                </div>
+                                <p className="pl-11 text-sm font-extrabold text-brand-deep sm:pl-0 sm:text-right">
+                                  {formatPrice(product.revenue)}
+                                </p>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
                     </div>
 
                     <div className="grid gap-5 lg:grid-cols-2">

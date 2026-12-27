@@ -50,6 +50,14 @@ export type AdminOrderSummary = {
   createdAt: string | null;
 };
 
+export type AdminTopProduct = {
+  name: string;
+  category: string;
+  quantity: number;
+  orders: number;
+  revenue: number;
+};
+
 export type AdminOverviewData = {
   stats: AdminStats;
   ordersByStatus: Record<OrderStatus, number>;
@@ -63,6 +71,7 @@ export type AdminOverviewData = {
     label: string;
     revenue: number;
   }[];
+  topProducts: AdminTopProduct[];
   recentOrders: AdminOrderSummary[];
   recentTransactions: AdminTransaction[];
 };

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import {
@@ -19,7 +19,9 @@ import {
   SearchX,
   ShieldCheck,
   ShoppingBasket,
+  SlidersHorizontal,
   Sparkles,
+  Star,
   Store,
   Truck,
   WifiOff,
@@ -29,9 +31,14 @@ import { EmptyState } from "@/components/dashboard/shared";
 import { Floating } from "@/components/motion-ui";
 import { ProductCard } from "@/components/product-card";
 import { ProductGridSkeleton } from "@/components/system-states";
-import { getProducts } from "@/lib/product-api";
+import { getErrorMessage } from "@/lib/api-client";
+import { formatPrice } from "@/lib/format";
+import {
+  searchProducts,
+  type ProductSearchFacets,
+  type ProductSearchResponse,
+} from "@/lib/product-api";
 import { categories, products, type Product } from "@/lib/products";
-import { useAsyncData } from "@/lib/use-async-data";
 import { cn } from "@/lib/utils";
 
 const SAMPLE_PRODUCTS = products;
@@ -55,15 +62,23 @@ function getCategoryMeta(name: string) {
 
 const sortLabels: Record<string, string> = {
   featured: "Featured picks",
+  newest: "Newest arrivals",
   "price-low": "Price: low to high",
   "price-high": "Price: high to low",
   rating: "Top rated",
   discount: "Biggest discount",
+  "name-asc": "Name: A to Z",
 };
 
 const PAGE_SIZE = 12;
 
 type PageToken = number | "ellipsis";
+
+type ShopResult = {
+  products: Product[];
+  pagination: ProductSearchResponse["pagination"];
+  facets: ProductSearchFacets;
+};
 
 function buildPageTokens(current: number, total: number): PageToken[] {
   if (total <= 7) {
@@ -101,45 +116,327 @@ function discountRate(product: Product) {
   return 1 - payable / product.price;
 }
 
+function parsePriceInput(value: string) {
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
+}
+
+function buildSampleFacets(): ProductSearchFacets {
+  const categoryCounts = new Map<string, number>();
+  const storeCounts = new Map<string, number>();
+  let deals = 0;
+  let min = Infinity;
+  let max = -Infinity;
+
+  for (const product of SAMPLE_PRODUCTS) {
+    categoryCounts.set(
+      product.category,
+      (categoryCounts.get(product.category) ?? 0) + 1,
+    );
+
+    const storeKey = product.storeName ?? product.storeId ?? "GreenBasket";
+    storeCounts.set(storeKey, (storeCounts.get(storeKey) ?? 0) + 1);
+
+    if (discountRate(product) > 0) deals += 1;
+    const price = effectivePrice(product);
+    min = Math.min(min, price);
+    max = Math.max(max, price);
+  }
+
+  return {
+    categories: Array.from(categoryCounts, ([name, count]) => ({
+      name,
+      count,
+    })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
+    stores: Array.from(storeCounts, ([name, count]) => ({
+      name,
+      count,
+    })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
+    priceRange: {
+      min: Number.isFinite(min) ? min : 0,
+      max: Number.isFinite(max) ? max : 0,
+    },
+    summary: {
+      totalProducts: SAMPLE_PRODUCTS.length,
+      totalStores: storeCounts.size,
+      deals,
+    },
+  };
+}
+
+type SampleFilterParams = {
+  search: string;
+  category: string;
+  sort: string;
+  minPrice?: number;
+  maxPrice?: number;
+  minRating: number;
+  inStockOnly: boolean;
+  onSaleOnly: boolean;
+  page: number;
+};
+
+function buildSampleResult(
+  params: SampleFilterParams,
+  facets: ProductSearchFacets,
+) {
+  const tokens = params.search
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 8);
+
+  const filtered = SAMPLE_PRODUCTS.filter((product) => {
+    if (
+      params.category !== "All" &&
+      product.category.toLowerCase() !== params.category.toLowerCase()
+    ) {
+      return false;
+    }
+
+    if (tokens.length > 0) {
+      const haystack = [
+        product.name,
+        product.category,
+        product.description,
+        product.storeName ?? "",
+        product.badge ?? "",
+        product.slug ?? "",
+        product.unit,
+      ]
+        .join(" ")
+        .toLowerCase();
+      if (!tokens.every((token) => haystack.includes(token))) return false;
+    }
+
+    const price = effectivePrice(product);
+    if (params.minPrice !== undefined && price < params.minPrice) return false;
+    if (params.maxPrice !== undefined && price > params.maxPrice) return false;
+    if (params.minRating > 0 && product.rating < params.minRating) {
+      return false;
+    }
+    if (
+      params.inStockOnly &&
+      product.stock !== undefined &&
+      product.stock <= 0
+    ) {
+      return false;
+    }
+    if (params.onSaleOnly && discountRate(product) <= 0) return false;
+
+    return true;
+  });
+
+  const sorted = [...filtered].sort((a, b) => {
+    if (params.sort === "price-low") {
+      return effectivePrice(a) - effectivePrice(b) || b.rating - a.rating;
+    }
+    if (params.sort === "price-high") {
+      return effectivePrice(b) - effectivePrice(a) || a.rating - b.rating;
+    }
+    if (params.sort === "rating") {
+      return b.rating - a.rating || b.reviews - a.reviews;
+    }
+    if (params.sort === "discount") {
+      return discountRate(b) - discountRate(a) || b.rating - a.rating;
+    }
+    if (params.sort === "name-asc") {
+      return a.name.localeCompare(b.name);
+    }
+    return 0;
+  });
+
+  const total = sorted.length;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const currentPage = Math.min(Math.max(1, params.page), totalPages);
+  const pageStart = (currentPage - 1) * PAGE_SIZE;
+  const pageProducts = sorted.slice(pageStart, pageStart + PAGE_SIZE);
+
+  return {
+    products: pageProducts,
+    pagination: {
+      page: currentPage,
+      limit: PAGE_SIZE,
+      total,
+      totalPages,
+      hasNextPage: currentPage < totalPages,
+      hasPreviousPage: currentPage > 1,
+    },
+    facets,
+  };
+}
+
 export default function ShopPage() {
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [minPriceInput, setMinPriceInput] = useState("");
+  const [maxPriceInput, setMaxPriceInput] = useState("");
+  const [debouncedMinPrice, setDebouncedMinPrice] = useState("");
+  const [debouncedMaxPrice, setDebouncedMaxPrice] = useState("");
   const [sort, setSort] = useState("featured");
+  const [minRating, setMinRating] = useState(0);
+  const [inStockOnly, setInStockOnly] = useState(false);
+  const [onSaleOnly, setOnSaleOnly] = useState(false);
   const [page, setPage] = useState(1);
+  const [liveEnabled, setLiveEnabled] = useState(true);
+  const [liveData, setLiveData] = useState<ShopResult | null>(null);
+  const [settledKey, setSettledKey] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const resultsRef = useRef<HTMLDivElement | null>(null);
 
-  const loadProducts = useCallback(
-    (signal: AbortSignal) => getProducts(signal),
-    [],
-  );
-  const { data, error, refetch } = useAsyncData(
-    loadProducts,
-    "We could not reach the live store catalogue.",
-  );
+  const sampleFacets = useMemo(() => buildSampleFacets(), []);
 
-  const source: "loading" | "live" | "sample" = error
+  /* --------------------------- Debounced inputs --------------------------- */
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedQuery((current) => {
+        const next = query.trim();
+        return current === next ? current : next;
+      });
+      setDebouncedMinPrice((current) => {
+        const next = minPriceInput.trim();
+        return current === next ? current : next;
+      });
+      setDebouncedMaxPrice((current) => {
+        const next = maxPriceInput.trim();
+        return current === next ? current : next;
+      });
+    }, 280);
+
+    return () => window.clearTimeout(timer);
+  }, [query, minPriceInput, maxPriceInput]);
+
+  const appliedMinPrice = parsePriceInput(debouncedMinPrice);
+  const appliedMaxPrice = parsePriceInput(debouncedMaxPrice);
+  const requestKey = [
+    debouncedQuery,
+    selectedCategory,
+    appliedMinPrice ?? "",
+    appliedMaxPrice ?? "",
+    minRating,
+    inStockOnly ? "1" : "0",
+    onSaleOnly ? "1" : "0",
+    sort,
+    page,
+  ].join("|");
+
+  /* --------------------------- Live catalogue query ----------------------- */
+
+  useEffect(() => {
+    if (!liveEnabled) return;
+
+    const controller = new AbortController();
+    let cancelled = false;
+
+    searchProducts(
+      {
+        search: debouncedQuery,
+        category: selectedCategory,
+        minPrice: appliedMinPrice,
+        maxPrice: appliedMaxPrice,
+        minRating: minRating > 0 ? minRating : undefined,
+        inStock: inStockOnly,
+        onSale: onSaleOnly,
+        sort,
+        page,
+        limit: PAGE_SIZE,
+      },
+      controller.signal,
+    )
+      .then((response) => {
+        if (cancelled) return;
+        if (response.pagination.page > response.pagination.totalPages) {
+          setPage(response.pagination.totalPages);
+          return;
+        }
+        setLiveData(response);
+        setSettledKey(requestKey);
+        setError(null);
+      })
+      .catch((requestError) => {
+        if (cancelled) return;
+        if (
+          requestError instanceof DOMException &&
+          requestError.name === "AbortError"
+        ) {
+          return;
+        }
+        setError(
+          getErrorMessage(
+            requestError,
+            "We could not reach the live store catalogue.",
+          ),
+        );
+        setLiveEnabled(false);
+      });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [
+    liveEnabled,
+    requestKey,
+    debouncedQuery,
+    selectedCategory,
+    appliedMinPrice,
+    appliedMaxPrice,
+    minRating,
+    inStockOnly,
+    onSaleOnly,
+    sort,
+    page,
+  ]);
+
+  const source: "loading" | "live" | "sample" = !liveEnabled
     ? "sample"
-    : data
+    : liveData
       ? "live"
       : "loading";
-  const catalog =
-    source === "sample" ? SAMPLE_PRODUCTS : (data ?? EMPTY_PRODUCTS);
   const showPlaceholders = source === "loading";
+  const refreshing = source === "live" && settledKey !== requestKey;
+  const facets: ProductSearchFacets | null =
+    source === "live" && liveData
+      ? liveData.facets
+      : source === "sample"
+        ? sampleFacets
+        : null;
 
   /* --------------------------- Category filters --------------------------- */
 
+  const activeCategory =
+    facets &&
+    facets.categories.some((category) => category.name === selectedCategory)
+      ? selectedCategory
+      : "All";
+
   const categoryFilters = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const product of catalog) {
-      counts.set(product.category, (counts.get(product.category) ?? 0) + 1);
+    if (!facets) {
+      return [
+        {
+          name: "All",
+          emoji: "🧺",
+          tint: "from-emerald-100 via-lime-50 to-teal-100",
+          description: "The whole market in one basket",
+          count: 0,
+        },
+      ];
     }
 
+    const counts = new Map(
+      facets.categories.map((category) => [category.name, category.count]),
+    );
     const knownNames = categories
       .map((category) => category.name)
       .filter((name) => counts.has(name));
-    const extraNames = Array.from(counts.keys()).filter(
-      (name) => !categoryLookup.has(name),
-    );
+    const extraNames = facets.categories
+      .map((category) => category.name)
+      .filter((name) => !categoryLookup.has(name));
 
     return [
       {
@@ -147,56 +444,76 @@ export default function ShopPage() {
         emoji: "🧺",
         tint: "from-emerald-100 via-lime-50 to-teal-100",
         description: "The whole market in one basket",
-        count: catalog.length,
+        count: facets.summary.totalProducts,
       },
       ...[...knownNames, ...extraNames].map((name) => ({
         ...getCategoryMeta(name),
         count: counts.get(name) ?? 0,
       })),
     ];
-  }, [catalog]);
+  }, [facets]);
 
-  const activeCategory = categoryFilters.some(
-    (filter) => filter.name === selectedCategory,
-  )
-    ? selectedCategory
-    : "All";
+  /* ------------------------- Sample fallback results ---------------------- */
 
-  /* ------------------------------- Filtering ------------------------------ */
+  const sampleResult = useMemo(
+    () =>
+      buildSampleResult(
+        {
+          search: debouncedQuery,
+          category: activeCategory,
+          sort,
+          minPrice: appliedMinPrice,
+          maxPrice: appliedMaxPrice,
+          minRating,
+          inStockOnly,
+          onSaleOnly,
+          page,
+        },
+        sampleFacets,
+      ),
+    [
+      debouncedQuery,
+      activeCategory,
+      sort,
+      appliedMinPrice,
+      appliedMaxPrice,
+      minRating,
+      inStockOnly,
+      onSaleOnly,
+      page,
+      sampleFacets,
+    ],
+  );
+
+  const result =
+    source === "sample" ? sampleResult : source === "live" ? liveData : null;
+  const visibleProducts = result?.products ?? EMPTY_PRODUCTS;
+  const pagination = result?.pagination;
+  const totalPages = pagination?.totalPages ?? 1;
+  const currentPage = pagination?.page ?? 1;
+  const totalResults = pagination?.total ?? 0;
+  const rangeStart =
+    totalResults === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1;
+  const rangeEnd = Math.min(currentPage * PAGE_SIZE, totalResults);
+  const fullCatalogCount = facets?.summary.totalProducts ?? 0;
 
   const normalizedQuery = query.trim().toLowerCase();
-
-  const filtered = catalog.filter((product) => {
-    const matchesCategory =
-      activeCategory === "All" || product.category === activeCategory;
-    const matchesQuery =
-      normalizedQuery.length === 0 ||
-      product.name.toLowerCase().includes(normalizedQuery) ||
-      product.category.toLowerCase().includes(normalizedQuery) ||
-      product.description.toLowerCase().includes(normalizedQuery) ||
-      (product.storeName ?? "").toLowerCase().includes(normalizedQuery);
-    return matchesCategory && matchesQuery;
-  });
-
-  const sorted = [...filtered].sort((a, b) => {
-    if (sort === "price-low") return effectivePrice(a) - effectivePrice(b);
-    if (sort === "price-high") return effectivePrice(b) - effectivePrice(a);
-    if (sort === "rating") return b.rating - a.rating;
-    if (sort === "discount") return discountRate(b) - discountRate(a);
-    return 0;
-  });
-
+  const priceFilterLabel =
+    appliedMinPrice !== undefined && appliedMaxPrice !== undefined
+      ? `${formatPrice(appliedMinPrice)} – ${formatPrice(appliedMaxPrice)}`
+      : appliedMinPrice !== undefined
+        ? `From ${formatPrice(appliedMinPrice)}`
+        : appliedMaxPrice !== undefined
+          ? `Up to ${formatPrice(appliedMaxPrice)}`
+          : null;
   const hasFilters =
     activeCategory !== "All" ||
     normalizedQuery.length > 0 ||
-    sort !== "featured";
-
-  const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
-  const currentPage = Math.min(page, totalPages);
-  const pageStart = (currentPage - 1) * PAGE_SIZE;
-  const paginated = sorted.slice(pageStart, pageStart + PAGE_SIZE);
-  const rangeStart = sorted.length === 0 ? 0 : pageStart + 1;
-  const rangeEnd = Math.min(pageStart + PAGE_SIZE, sorted.length);
+    sort !== "featured" ||
+    priceFilterLabel !== null ||
+    minRating > 0 ||
+    inStockOnly ||
+    onSaleOnly;
 
   const goToPage = (nextPage: number) => {
     const clamped = Math.min(Math.max(1, nextPage), totalPages);
@@ -208,26 +525,51 @@ export default function ShopPage() {
     }
   };
 
+  const clearSearch = () => {
+    setQuery("");
+    setDebouncedQuery("");
+    setPage(1);
+  };
+
+  const clearPrice = () => {
+    setMinPriceInput("");
+    setMaxPriceInput("");
+    setDebouncedMinPrice("");
+    setDebouncedMaxPrice("");
+    setPage(1);
+  };
+
   const resetFilters = () => {
     setSelectedCategory("All");
     setQuery("");
+    setDebouncedQuery("");
+    setMinPriceInput("");
+    setMaxPriceInput("");
+    setDebouncedMinPrice("");
+    setDebouncedMaxPrice("");
     setSort("featured");
+    setMinRating(0);
+    setInStockOnly(false);
+    setOnSaleOnly(false);
     setPage(1);
+  };
+
+  const retryLive = () => {
+    setLiveData(null);
+    setSettledKey(null);
+    setError(null);
+    setLiveEnabled(true);
   };
 
   /* ------------------------------ Hero stats ------------------------------ */
 
-  const stats = useMemo(() => {
-    const stores = new Set<string>();
-    let deals = 0;
-    for (const product of catalog) {
-      const storeKey =
-        product.storeId ?? product.storeName ?? "GreenBasket";
-      stores.add(storeKey);
-      if (discountRate(product) > 0) deals += 1;
-    }
-    return { products: catalog.length, stores: stores.size, deals };
-  }, [catalog]);
+  const stats = facets
+    ? {
+        products: facets.summary.totalProducts,
+        stores: facets.summary.totalStores,
+        deals: facets.summary.deals,
+      }
+    : { products: 0, stores: 0, deals: 0 };
 
   const pulseStats = [
     {
@@ -559,10 +901,7 @@ export default function ShopPage() {
                 {query.length > 0 && (
                   <button
                     type="button"
-                    onClick={() => {
-                      setQuery("");
-                      setPage(1);
-                    }}
+                    onClick={clearSearch}
                     aria-label="Clear search"
                     className="absolute right-3 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-full bg-secondary text-muted-foreground transition-colors hover:text-foreground"
                   >
@@ -607,6 +946,153 @@ export default function ShopPage() {
               </div>
             </div>
           </div>
+
+          {/* Advanced filters */}
+          <div className="mt-4 flex flex-col gap-3 border-t border-border/60 pt-4 lg:flex-row lg:items-end lg:justify-between">
+            <div
+              role="group"
+              aria-label="Advanced product filters"
+              className="flex flex-wrap items-end gap-2.5"
+            >
+              <span className="inline-flex h-10 items-center gap-1.5 pr-1 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+                <SlidersHorizontal className="size-3.5 text-primary" />
+                Refine
+              </span>
+
+              <div className="flex flex-col gap-1">
+                <label
+                  htmlFor="shop-min-price"
+                  className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground"
+                >
+                  Min price
+                </label>
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground">
+                    $
+                  </span>
+                  <input
+                    id="shop-min-price"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    inputMode="decimal"
+                    value={minPriceInput}
+                    onChange={(event) => {
+                      setMinPriceInput(event.target.value);
+                      setPage(1);
+                    }}
+                    placeholder="0.00"
+                    className="h-10 w-24 rounded-full border border-border bg-background pl-7 pr-3 text-xs font-semibold outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label
+                  htmlFor="shop-max-price"
+                  className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground"
+                >
+                  Max price
+                </label>
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground">
+                    $
+                  </span>
+                  <input
+                    id="shop-max-price"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    inputMode="decimal"
+                    value={maxPriceInput}
+                    onChange={(event) => {
+                      setMaxPriceInput(event.target.value);
+                      setPage(1);
+                    }}
+                    placeholder="0.00"
+                    className="h-10 w-24 rounded-full border border-border bg-background pl-7 pr-3 text-xs font-semibold outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label
+                  htmlFor="shop-min-rating"
+                  className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground"
+                >
+                  Rating
+                </label>
+                <div className="relative">
+                  <select
+                    id="shop-min-rating"
+                    value={minRating}
+                    onChange={(event) => {
+                      setMinRating(Number(event.target.value));
+                      setPage(1);
+                    }}
+                    className="h-10 w-32 cursor-pointer appearance-none rounded-full border border-border bg-background pl-3.5 pr-8 text-xs font-bold text-brand-deep outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
+                  >
+                    <option value={0}>Any rating</option>
+                    <option value={3}>3★ &amp; up</option>
+                    <option value={4}>4★ &amp; up</option>
+                    <option value={4.5}>4.5★ &amp; up</option>
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setInStockOnly((value) => !value);
+                  setPage(1);
+                }}
+                aria-pressed={inStockOnly}
+                className={cn(
+                  "inline-flex h-10 items-center gap-1.5 rounded-full border px-3.5 text-xs font-bold transition-colors",
+                  inStockOnly
+                    ? "border-brand-deep bg-brand-deep text-white shadow-sm"
+                    : "border-border bg-background text-muted-foreground hover:border-primary/35 hover:bg-secondary hover:text-foreground",
+                )}
+              >
+                {inStockOnly && <Check className="size-3.5" />}
+                In stock only
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setOnSaleOnly((value) => !value);
+                  setPage(1);
+                }}
+                aria-pressed={onSaleOnly}
+                className={cn(
+                  "inline-flex h-10 items-center gap-1.5 rounded-full border px-3.5 text-xs font-bold transition-colors",
+                  onSaleOnly
+                    ? "border-brand-deep bg-brand-deep text-white shadow-sm"
+                    : "border-border bg-background text-muted-foreground hover:border-primary/35 hover:bg-secondary hover:text-foreground",
+                )}
+              >
+                <BadgePercent className="size-3.5" />
+                Deals only
+              </button>
+            </div>
+
+            {facets ? (
+              <p className="text-[11px] font-medium text-muted-foreground">
+                Catalogue range{" "}
+                <span className="font-bold text-brand-deep">
+                  {formatPrice(facets.priceRange.min)}
+                </span>
+                {" – "}
+                <span className="font-bold text-brand-deep">
+                  {formatPrice(facets.priceRange.max)}
+                </span>
+              </p>
+            ) : (
+              <span className="skeleton-shimmer h-4 w-44 rounded-full" />
+            )}
+          </div>
         </motion.div>
 
         {/* Results heading */}
@@ -619,10 +1105,10 @@ export default function ShopPage() {
             <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-brand-deep sm:text-3xl">
               {activeCategory === "All" ? "All fresh picks" : activeCategory}
               <span className="ml-2 align-middle text-base font-bold text-muted-foreground">
-                ({showPlaceholders ? "…" : sorted.length})
+                ({showPlaceholders ? "…" : totalResults})
               </span>
             </h2>
-            {!showPlaceholders && sorted.length > 0 && (
+            {!showPlaceholders && totalResults > 0 && (
               <p className="mt-1.5 text-xs font-medium text-muted-foreground">
                 Showing{" "}
                 <span className="font-semibold text-brand-deep">
@@ -630,7 +1116,7 @@ export default function ShopPage() {
                 </span>{" "}
                 of{" "}
                 <span className="font-semibold text-brand-deep">
-                  {sorted.length}
+                  {totalResults}
                 </span>{" "}
                 products
               </p>
@@ -646,11 +1132,72 @@ export default function ShopPage() {
                 </span>
                 <button
                   type="button"
-                  onClick={() => {
-                      setQuery("");
-                      setPage(1);
-                    }}
+                  onClick={clearSearch}
                   aria-label="Clear search filter"
+                  className="grid size-4 place-items-center rounded-full bg-secondary text-muted-foreground hover:text-foreground"
+                >
+                  <X className="size-2.5" />
+                </button>
+              </span>
+            )}
+            {priceFilterLabel && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-[11px] font-semibold text-muted-foreground">
+                <span className="font-bold text-brand-deep">Price:</span>
+                <span>{priceFilterLabel}</span>
+                <button
+                  type="button"
+                  onClick={clearPrice}
+                  aria-label="Clear price filter"
+                  className="grid size-4 place-items-center rounded-full bg-secondary text-muted-foreground hover:text-foreground"
+                >
+                  <X className="size-2.5" />
+                </button>
+              </span>
+            )}
+            {minRating > 0 && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-[11px] font-semibold text-muted-foreground">
+                <Star className="size-3 fill-amber-400 text-amber-500" />
+                <span>{minRating}★ &amp; up</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMinRating(0);
+                    setPage(1);
+                  }}
+                  aria-label="Clear rating filter"
+                  className="grid size-4 place-items-center rounded-full bg-secondary text-muted-foreground hover:text-foreground"
+                >
+                  <X className="size-2.5" />
+                </button>
+              </span>
+            )}
+            {inStockOnly && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-[11px] font-semibold text-muted-foreground">
+                <span>In stock</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInStockOnly(false);
+                    setPage(1);
+                  }}
+                  aria-label="Clear in-stock filter"
+                  className="grid size-4 place-items-center rounded-full bg-secondary text-muted-foreground hover:text-foreground"
+                >
+                  <X className="size-2.5" />
+                </button>
+              </span>
+            )}
+            {onSaleOnly && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-[11px] font-semibold text-muted-foreground">
+                <BadgePercent className="size-3 text-primary" />
+                <span>On sale</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOnSaleOnly(false);
+                    setPage(1);
+                  }}
+                  aria-label="Clear deals filter"
                   className="grid size-4 place-items-center rounded-full bg-secondary text-muted-foreground hover:text-foreground"
                 >
                   <X className="size-2.5" />
@@ -659,11 +1206,15 @@ export default function ShopPage() {
             )}
             {source === "live" && (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1.5 text-[11px] font-bold text-emerald-700">
-                <span className="relative flex size-1.5">
-                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-70" />
-                  <span className="relative inline-flex size-1.5 rounded-full bg-emerald-500" />
-                </span>
-                Live store inventory
+                {refreshing ? (
+                  <RefreshCw className="size-3 animate-spin" />
+                ) : (
+                  <span className="relative flex size-1.5">
+                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-70" />
+                    <span className="relative inline-flex size-1.5 rounded-full bg-emerald-500" />
+                  </span>
+                )}
+                {refreshing ? "Updating inventory…" : "Live store inventory"}
               </span>
             )}
             {source === "loading" && (
@@ -687,12 +1238,18 @@ export default function ShopPage() {
               <WifiOff className="mt-0.5 size-4 shrink-0 text-amber-600" />
               <span>
                 We could not reach the live store catalogue, so sample products
-                are shown for now.
+                are shown for now. Search, filters and pagination still work
+                offline on the sample shelf.
+                {error && (
+                  <span className="mt-0.5 block text-[11px] text-amber-800/80">
+                    {error}
+                  </span>
+                )}
               </span>
             </p>
             <button
               type="button"
-              onClick={refetch}
+              onClick={retryLive}
               className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-amber-900 px-4 text-[11px] font-bold text-white transition-colors hover:bg-amber-800"
             >
               <RefreshCw className="size-3.5" />
@@ -704,14 +1261,14 @@ export default function ShopPage() {
         {/* Products / states */}
         {showPlaceholders ? (
           <ProductGridSkeleton />
-        ) : sorted.length > 0 ? (
+        ) : totalResults > 0 ? (
           <>
             <motion.div
               layout
               className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
             >
               <AnimatePresence mode="popLayout" initial={false}>
-                {paginated.map((product, index) => (
+                {visibleProducts.map((product, index) => (
                   <motion.div
                     key={product.id}
                     layout
@@ -825,7 +1382,7 @@ export default function ShopPage() {
               </nav>
             )}
           </>
-        ) : catalog.length === 0 ? (
+        ) : fullCatalogCount === 0 ? (
           <EmptyState
             className="mt-6"
             icon={PackageOpen}
@@ -835,7 +1392,7 @@ export default function ShopPage() {
             action={
               <button
                 type="button"
-                onClick={refetch}
+                onClick={retryLive}
                 className="inline-flex h-11 items-center gap-2 rounded-full bg-brand-deep px-5 text-xs font-bold text-white transition-colors hover:bg-primary"
               >
                 <RefreshCw className="size-3.5" />

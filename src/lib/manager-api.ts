@@ -8,6 +8,20 @@ export type ManagerStore = {
   active: boolean;
 };
 
+export type ManagerSalesTrendPoint = {
+  date: string;
+  label: string;
+  revenue: number;
+};
+
+export type ManagerTopProduct = {
+  name: string;
+  category: string;
+  quantity: number;
+  orders: number;
+  revenue: number;
+};
+
 export type ManagerOverview = {
   store: ManagerStore;
   stats: {
@@ -20,6 +34,8 @@ export type ManagerOverview = {
     completedOrders: number;
     totalSales: number;
   };
+  salesTrend: ManagerSalesTrendPoint[];
+  topProducts: ManagerTopProduct[];
   recentOrders: Order[];
   lowStockProducts: ApiProduct[];
 };

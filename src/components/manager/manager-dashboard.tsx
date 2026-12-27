@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   ArrowRight,
   CalendarDays,
+  ChartColumn,
   ChevronDown,
   CircleCheckBig,
   ClipboardList,
@@ -24,6 +25,7 @@ import {
   ShoppingBag,
   Store,
   Trash2,
+  TrendingUp,
   TriangleAlert,
   UserRound,
   Wallet,
@@ -655,6 +657,15 @@ export function ManagerDashboard({
   }, [storeProducts, storeSearch]);
 
   const stats = overview?.stats;
+  const salesTrendTotal = overview
+    ? overview.salesTrend.reduce((sum, day) => sum + day.revenue, 0)
+    : 0;
+  const salesTrendMax = overview
+    ? Math.max(...overview.salesTrend.map((day) => day.revenue), 1)
+    : 1;
+  const topProductMax = overview
+    ? Math.max(...overview.topProducts.map((product) => product.revenue), 1)
+    : 1;
   const statCards: {
     label: string;
     value: string;
@@ -953,6 +964,155 @@ export function ManagerDashboard({
                         products={overview.lowStockProducts}
                         onOpenInventory={() => setTab("store")}
                       />
+                    </div>
+
+                    <div className="grid gap-5 lg:grid-cols-2">
+                      {/* Sales trend */}
+                      <div className="rounded-3xl border border-border/70 bg-card p-5 shadow-sm sm:p-6">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div>
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
+                              <ChartColumn className="size-3.5" />
+                              Sales pulse
+                            </span>
+                            <h2 className="mt-1.5 text-lg font-extrabold text-brand-deep">
+                              Paid sales · last 7 days
+                            </h2>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              Daily revenue from paid orders in your store.
+                            </p>
+                          </div>
+                          <div className="rounded-2xl bg-secondary/70 px-4 py-2.5 text-right">
+                            <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+                              7-day total
+                            </p>
+                            <p className="text-base font-extrabold text-brand-deep">
+                              {formatPrice(salesTrendTotal)}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="mt-7 flex h-44 items-stretch gap-2 sm:gap-3">
+                          {overview.salesTrend.map((day, index) => {
+                            const heightPercent = Math.max(
+                              5,
+                              (day.revenue / salesTrendMax) * 100,
+                            );
+                            return (
+                              <div
+                                key={day.date}
+                                className="flex min-w-0 flex-1 flex-col items-center gap-2"
+                              >
+                                <div className="flex w-full flex-1 items-end justify-center">
+                                  <div
+                                    title={`${day.label}: ${formatPrice(day.revenue)}`}
+                                    className="bar-grow relative w-full max-w-10 overflow-hidden rounded-t-xl bg-gradient-to-t from-emerald-700 via-emerald-500 to-lime-400 shadow-sm"
+                                    style={{
+                                      height: `${heightPercent}%`,
+                                      animationDelay: `${Math.round(
+                                        (0.08 + index * 0.05) * 1000,
+                                      )}ms`,
+                                    }}
+                                  >
+                                    <div className="absolute inset-x-0 top-0 h-1/3 bg-white/20" />
+                                  </div>
+                                </div>
+                                <div className="text-center">
+                                  <p className="text-[11px] font-bold text-brand-deep">
+                                    {day.label}
+                                  </p>
+                                  <p className="hidden text-[10px] font-semibold text-muted-foreground sm:block">
+                                    {day.revenue > 0
+                                      ? formatPrice(day.revenue)
+                                      : "—"}
+                                  </p>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Top products */}
+                      <div className="rounded-3xl border border-border/70 bg-card p-5 shadow-sm sm:p-6">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div>
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
+                              <TrendingUp className="size-3.5" />
+                              Bestsellers
+                            </span>
+                            <h2 className="mt-1.5 text-lg font-extrabold text-brand-deep">
+                              Top products by revenue
+                            </h2>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              Aggregated from paid, non-cancelled order items.
+                            </p>
+                          </div>
+                          <span className="rounded-full bg-secondary px-2.5 py-1 text-[11px] font-bold text-muted-foreground">
+                            Top {overview.topProducts.length}
+                          </span>
+                        </div>
+
+                        {overview.topProducts.length === 0 ? (
+                          <div className="mt-5">
+                            <EmptyState
+                              compact
+                              icon={Package}
+                              eyebrow="Product insights"
+                              title="No product sales yet."
+                              description="Once a paid order lands in your store, bestsellers will be ranked here."
+                            />
+                          </div>
+                        ) : (
+                          <ul className="mt-5 space-y-4">
+                            {overview.topProducts.map((product, index) => {
+                              const share = Math.round(
+                                (product.revenue / topProductMax) * 100,
+                              );
+                              return (
+                                <li
+                                  key={product.name}
+                                  className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-4"
+                                >
+                                  <div className="flex min-w-0 items-center gap-3">
+                                    <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-emerald-500 to-lime-400 text-xs font-extrabold text-white shadow-sm">
+                                      {index + 1}
+                                    </span>
+                                    <div className="min-w-0 flex-1">
+                                      <div className="flex flex-wrap items-center gap-2">
+                                        <p className="truncate text-sm font-bold text-brand-deep">
+                                          {product.name}
+                                        </p>
+                                        <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-bold text-muted-foreground">
+                                          {product.category}
+                                        </span>
+                                      </div>
+                                      <div className="mt-2 h-2 overflow-hidden rounded-full bg-secondary">
+                                        <div
+                                          className="bar-grow-x h-full rounded-full bg-gradient-to-r from-emerald-600 to-lime-400"
+                                          style={{
+                                            width: `${Math.max(share, 4)}%`,
+                                          }}
+                                        />
+                                      </div>
+                                      <p className="mt-1.5 text-[11px] font-medium text-muted-foreground">
+                                        {formatNumber(product.quantity)} units ·{" "}
+                                        {formatNumber(product.orders)}{" "}
+                                        {product.orders === 1
+                                          ? "order"
+                                          : "orders"}
+                                      </p>
+                                    </div>
+                                  </div>
+                                  <p className="pl-11 text-sm font-extrabold text-brand-deep sm:pl-0 sm:text-right">
+                                    {formatPrice(product.revenue)}
+                                  </p>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
+                      </div>
                     </div>
                   </div>
                 ) : null)}
