@@ -4,17 +4,22 @@ import { useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
+  BadgePercent,
+  CheckCircle2,
   CreditCard,
+  Loader2,
   Lock,
   MapPin,
   Phone,
   ShieldCheck,
   ShoppingBasket,
   Store,
+  Tag,
   Trash2,
   TriangleAlert,
   Truck,
   UserRound,
+  X,
 } from "lucide-react";
 import {
   CheckoutBackdrop,
@@ -33,6 +38,8 @@ import { useToast } from "@/components/toast-provider";
 import { getErrorMessage } from "@/lib/api-client";
 import { authClient } from "@/lib/auth-client";
 import { removeFromCart } from "@/lib/cart-store";
+import { validateCoupon } from "@/lib/coupon-api";
+import type { CouponValidationResult } from "@/lib/coupon-types";
 import { createCheckoutOrder } from "@/lib/customer-api";
 import type { DeliveryInfo } from "@/lib/order-types";
 import type { CartEntry } from "@/lib/use-cart-products";
@@ -267,19 +274,70 @@ function CheckoutForm({
   const [errors, setErrors] = useState<DeliveryErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [couponCode, setCouponCode] = useState("");
+  const [couponResult, setCouponResult] = useState<CouponValidationResult | null>(null);
+  const [couponLoading, setCouponLoading] = useState(false);
+  const [couponError, setCouponError] = useState<string | null>(null);
 
   const subtotal = entries.reduce((sum, { product, quantity }) => {
     const unitPrice = product.effectivePrice ?? product.price;
     return sum + unitPrice * quantity;
   }, 0);
+  // Discounts are calculated and validated server-side; never trust client math on submit.
+  const appliedCoupon =
+    couponResult && couponResult.subtotal === subtotal ? couponResult : null;
+  const discountAmount = Math.min(
+    subtotal,
+    Math.max(0, appliedCoupon?.discountAmount ?? 0),
+  );
   const deliveryFee = subtotal >= FREE_DELIVERY_THRESHOLD ? 0 : DELIVERY_FEE;
-  const total = subtotal + deliveryFee;
+  const total = Math.max(0, subtotal - discountAmount + deliveryFee);
   const itemCount = entries.reduce((sum, entry) => sum + entry.quantity, 0);
   const storeName = entries[0]?.product.storeName ?? "GreenBasket";
   const remainingForFreeDelivery = Math.max(
     0,
     FREE_DELIVERY_THRESHOLD - subtotal,
   );
+
+  const handleApplyCoupon = async () => {
+    const code = couponCode.trim().toUpperCase();
+    setCouponError(null);
+    if (!code) {
+      setCouponError("Enter a coupon code to apply.");
+      return;
+    }
+    setCouponLoading(true);
+    try {
+      const result = await validateCoupon({
+        code,
+        subtotal,
+        storeId: entries[0]?.product.storeId ?? null,
+      });
+      if (!result.valid) {
+        setCouponResult(null);
+        setCouponError(result.message || "This coupon is not valid.");
+        return;
+      }
+      setCouponResult(result);
+      setCouponCode(code);
+      toast({
+        variant: "success",
+        title: "Coupon applied",
+        description: `${result.coupon.code} saved ${formatPrice(result.discountAmount)}.`,
+      });
+    } catch (error) {
+      setCouponResult(null);
+      setCouponError(getErrorMessage(error, "We could not validate this coupon."));
+    } finally {
+      setCouponLoading(false);
+    }
+  };
+
+  const clearCoupon = () => {
+    setCouponCode("");
+    setCouponResult(null);
+    setCouponError(null);
+  };
 
   const clearError = (key: keyof DeliveryInfo) => {
     setErrors((previous) =>
@@ -331,6 +389,7 @@ function CheckoutForm({
           quantity: entry.quantity,
         })),
         delivery,
+        ...(appliedCoupon ? { couponCode: appliedCoupon.coupon.code } : {}),
       });
       // Hand off to Stripe Checkout or the built-in demo payment page.
       window.location.assign(response.paymentUrl);
@@ -673,6 +732,78 @@ function CheckoutForm({
               })}
             </ul>
 
+            {/* Coupon code */}
+            <div className="mt-5 rounded-2xl border border-dashed border-primary/30 bg-primary/5 p-4">
+              <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.12em] text-primary">
+                <Tag className="size-3.5" />
+                Have a coupon?
+              </div>
+              {appliedCoupon ? (
+                <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-emerald-200/70 bg-emerald-50/80 px-3.5 py-2.5">
+                  <div className="flex min-w-0 items-center gap-2 text-emerald-800">
+                    <CheckCircle2 className="size-4 shrink-0" />
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-extrabold">
+                        {appliedCoupon.coupon.code} applied
+                      </p>
+                      <p className="truncate text-[11px] text-emerald-700">
+                        Saved {formatPrice(discountAmount)} on this order
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={clearCoupon}
+                    aria-label="Remove coupon"
+                    className="grid size-7 shrink-0 place-items-center rounded-full text-emerald-700 transition-colors hover:bg-emerald-100"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                </div>
+              ) : (
+                <div className="mt-3 flex gap-2">
+                  <input
+                    type="text"
+                    value={couponCode}
+                    onChange={(event) => {
+                      setCouponCode(event.target.value.toUpperCase());
+                      setCouponError(null);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") {
+                        event.preventDefault();
+                        void handleApplyCoupon();
+                      }
+                    }}
+                    placeholder="Enter coupon code"
+                    aria-label="Coupon code"
+                    className="h-10 min-w-0 flex-1 rounded-full border border-border bg-background px-4 text-xs font-bold uppercase tracking-wide outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleApplyCoupon}
+                    disabled={couponLoading}
+                    className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-brand-deep px-4 text-xs font-bold text-white transition-colors hover:bg-primary disabled:opacity-60"
+                  >
+                    {couponLoading ? (
+                      <Loader2 className="size-3.5 animate-spin" />
+                    ) : (
+                      <BadgePercent className="size-3.5" />
+                    )}
+                    Apply
+                  </button>
+                </div>
+              )}
+              {couponError && (
+                <p role="alert" className="mt-2 text-[11px] font-semibold text-rose-600">
+                  {couponError}
+                </p>
+              )}
+              <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">
+                Expiration and usage limits are verified by the GreenBasket server.
+              </p>
+            </div>
+
             <dl className="mt-5 space-y-3 border-t border-dashed border-border pt-4 text-sm">
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-muted-foreground">Subtotal</dt>
@@ -680,6 +811,15 @@ function CheckoutForm({
                   {formatPrice(subtotal)}
                 </dd>
               </div>
+              {discountAmount > 0 && (
+                <div className="flex items-center justify-between gap-3 text-emerald-700">
+                  <dt className="inline-flex items-center gap-1.5 font-semibold">
+                    <BadgePercent className="size-3.5" />
+                    Coupon ({appliedCoupon?.coupon.code})
+                  </dt>
+                  <dd className="font-extrabold">−{formatPrice(discountAmount)}</dd>
+                </div>
+              )}
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-muted-foreground">Delivery</dt>
                 <dd className="font-bold text-brand-deep">

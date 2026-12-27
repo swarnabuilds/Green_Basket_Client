@@ -29,6 +29,7 @@ import {
   ShoppingBag,
   Sparkles,
   Store,
+  Ticket,
   TrendingUp,
   UserCog,
   UserRound,
@@ -36,6 +37,7 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
+import { AdminCouponsPanel } from "@/components/admin/admin-coupons-panel";
 import { useToast } from "@/components/toast-provider";
 import {
   EmptyState,
@@ -61,7 +63,7 @@ import {
 import { formatPrice, getInitials } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-type TabId = "overview" | "managers" | "transactions" | "profile";
+type TabId = "overview" | "managers" | "transactions" | "coupons" | "profile";
 
 type AdminUser = {
   name?: string | null;
@@ -73,6 +75,7 @@ const TABS: { id: TabId; label: string; icon: LucideIcon }[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "managers", label: "Store Managers", icon: UserCog },
   { id: "transactions", label: "Transactions", icon: ReceiptText },
+  { id: "coupons", label: "Coupons", icon: Ticket },
   { id: "profile", label: "Profile", icon: UserRound },
 ];
 
@@ -2022,6 +2025,12 @@ export function AdminDashboard({
                     </div>
                   </div>
                 ) : null}
+              </div>
+            )}
+
+            {tab === "coupons" && (
+              <div key="coupons" className="animate-fade-up">
+                <AdminCouponsPanel />
               </div>
             )}
 

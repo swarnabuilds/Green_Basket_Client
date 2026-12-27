@@ -21,6 +21,7 @@ export type CustomerOverview = {
 export type CheckoutInput = {
   items: { productId: string; quantity: number }[];
   delivery: DeliveryInfo;
+  couponCode?: string;
 };
 
 export type CheckoutResponse = {
