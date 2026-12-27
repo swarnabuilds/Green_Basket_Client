@@ -19,6 +19,7 @@ import {
   CircleAlert,
   Clock,
   DollarSign,
+  Heart,
   Leaf,
   Lock,
   Minus,
@@ -37,6 +38,7 @@ import {
 } from "lucide-react";
 import { ProductCard } from "@/components/product-card";
 import { CartBurst, Floating, TiltPanel } from "@/components/motion-ui";
+import { ProductReviewsSection } from "@/components/product-reviews";
 import { Reveal } from "@/components/reveal";
 import {
   ErrorState,
@@ -49,6 +51,7 @@ import { authClient } from "@/lib/auth-client";
 import { addToCart, useCartCount } from "@/lib/cart-store";
 import type { ApiProduct } from "@/lib/product-api";
 import { getProducts } from "@/lib/product-api";
+import { toggleWishlist, useIsWishlisted } from "@/lib/wishlist-store";
 import { useAsyncData } from "@/lib/use-async-data";
 import { cn } from "@/lib/utils";
 
@@ -293,6 +296,7 @@ function ProductDetailContent({
   const { toast } = useToast();
   const cartCount = useCartCount();
   const reduce = useReducedMotion();
+  const saved = useIsWishlisted(product.id);
 
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
@@ -607,6 +611,30 @@ function ProductDetailContent({
                   {product.badge}
                 </span>
               )}
+              <button
+                type="button"
+                onClick={() => {
+                  const next = toggleWishlist(product.id);
+                  toast({
+                    variant: next ? "success" : "info",
+                    title: next ? "Saved to wishlist" : "Removed from wishlist",
+                    description: next
+                      ? `${product.name} was saved to your wishlist.`
+                      : `${product.name} was removed from your wishlist.`,
+                  });
+                }}
+                aria-pressed={saved}
+                aria-label={saved ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`}
+                className={cn(
+                  "ml-auto inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold transition-colors",
+                  saved
+                    ? "border-rose-200 bg-rose-50 text-rose-600"
+                    : "border-border bg-card text-muted-foreground hover:border-rose-200 hover:text-rose-500",
+                )}
+              >
+                <Heart className={cn("size-3.5", saved && "fill-current")} />
+                {saved ? "Saved" : "Save"}
+              </button>
             </div>
 
             <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-brand-deep sm:text-4xl lg:text-[2.7rem] lg:leading-[1.08]">
@@ -1104,6 +1132,13 @@ function ProductDetailContent({
           </div>
         </motion.section>
       </div>
+
+      <ProductReviewsSection
+        productId={product.id}
+        productName={product.name}
+        fallbackRating={product.rating}
+        fallbackCount={product.reviews}
+      />
 
       {/* ------------------------- More from this store ----------------------- */}
       {related.length > 0 && (

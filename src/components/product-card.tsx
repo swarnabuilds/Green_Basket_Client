@@ -22,6 +22,7 @@ import { CartBurst, TiltPanel } from "@/components/motion-ui";
 import { addToCart } from "@/lib/cart-store";
 import { formatPrice } from "@/lib/format";
 import type { Product } from "@/lib/products";
+import { toggleWishlist, useIsWishlisted } from "@/lib/wishlist-store";
 import { cn } from "@/lib/utils";
 
 const LOW_STOCK_LIMIT = 5;
@@ -37,7 +38,7 @@ export function ProductCard({
   const reduce = useReducedMotion();
   const [added, setAdded] = useState(false);
   const [burst, setBurst] = useState(0);
-  const [saved, setSaved] = useState(false);
+  const saved = useIsWishlisted(product.id);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const timerRef = useRef<number | null>(null);
 
@@ -199,11 +200,20 @@ export function ProductCard({
           {/* Favorite */}
           <motion.button
             type="button"
-            onClick={() => setSaved((value) => !value)}
+            onClick={() => {
+              const nextSaved = toggleWishlist(product.id);
+              toast({
+                variant: nextSaved ? "success" : "info",
+                title: nextSaved ? "Saved to wishlist" : "Removed from wishlist",
+                description: nextSaved
+                  ? `${product.name} was added to your wishlist.`
+                  : `${product.name} was removed from your wishlist.`,
+              });
+            }}
             aria-label={
               saved
-                ? `Remove ${product.name} from favorites`
-                : `Save ${product.name} to favorites`
+                ? `Remove ${product.name} from wishlist`
+                : `Save ${product.name} to wishlist`
             }
             aria-pressed={saved}
             whileHover={reduce ? undefined : { scale: 1.08 }}

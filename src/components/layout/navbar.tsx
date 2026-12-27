@@ -7,6 +7,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   ArrowRight,
   ChevronDown,
+  Heart,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -22,6 +23,7 @@ import { authClient } from "@/lib/auth-client";
 import { getInitials } from "@/lib/format";
 import { resolveRole, roleLabels } from "@/lib/auth-role";
 import { useCartCount } from "@/lib/cart-store";
+import { useWishlistCount } from "@/lib/wishlist-store";
 import { cn } from "@/lib/utils";
 
 type NavLink = {
@@ -35,6 +37,7 @@ export function Navbar() {
   const { data: session, isPending } = authClient.useSession();
   const user = session?.user;
   const cartCount = useCartCount();
+  const wishlistCount = useWishlistCount();
   const reduceMotion = useReducedMotion();
 
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -47,6 +50,7 @@ export function Navbar() {
   const links: NavLink[] = [
     { href: "/", label: "Home" },
     { href: "/shop", label: "Shop" },
+    { href: "/wishlist", label: "Wishlist" },
     ...(user ? [{ href: "/dashboard", label: "Dashboard" }] : []),
   ];
 
@@ -158,6 +162,35 @@ export function Navbar() {
           </div>
 
           <div className="flex items-center gap-2">
+            <Link
+              href="/wishlist"
+              aria-label={`Wishlist with ${wishlistCount} ${wishlistCount === 1 ? "saved item" : "saved items"}`}
+              className="relative grid size-10 place-items-center rounded-full border border-border/70 bg-card/80 text-foreground transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-500 sm:size-11"
+            >
+              <motion.span
+                className="grid place-items-center"
+                whileHover={reduceMotion ? undefined : { scale: 1.08 }}
+                whileTap={reduceMotion ? undefined : { scale: 0.9 }}
+                transition={{ type: "spring", stiffness: 420, damping: 18 }}
+              >
+                <Heart className={cn("size-[18px]", wishlistCount > 0 && "fill-rose-500 text-rose-500")} />
+              </motion.span>
+              <motion.span
+                key={wishlistCount}
+                initial={reduceMotion ? false : { scale: 0.35, y: -4 }}
+                animate={{ scale: 1, y: 0 }}
+                transition={{ type: "spring", stiffness: 520, damping: 14 }}
+                className={cn(
+                  "pointer-events-none absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full px-1.5 text-[10px] font-bold leading-5 shadow-sm",
+                  wishlistCount > 0
+                    ? "bg-rose-500 text-white"
+                    : "bg-muted text-muted-foreground ring-1 ring-border",
+                )}
+              >
+                {wishlistCount > 99 ? "99+" : wishlistCount}
+              </motion.span>
+            </Link>
+
             <Link
               href="/cart"
               aria-label={`Shopping cart with ${cartCount} ${cartCount === 1 ? "item" : "items"}`}
