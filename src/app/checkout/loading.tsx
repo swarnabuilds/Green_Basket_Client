@@ -1,5 +1,10 @@
-import { CheckoutLoadingScreen } from "@/components/system-states";
+import { CheckoutLoadingCard } from "@/components/checkout/checkout-result";
 
 export default function CheckoutLoading() {
-  return <CheckoutLoadingScreen />;
+  return (
+    <CheckoutLoadingCard
+      label="Preparing checkout…"
+      hint="Loading your basket and delivery details."
+    />
+  );
 }
