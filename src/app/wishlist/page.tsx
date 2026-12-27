@@ -163,7 +163,7 @@ export default function WishlistPage() {
                           damping: 26,
                           delay: Math.min(index, 6) * 0.04,
                         }}
-                        className="group flex flex-col overflow-hidden rounded-[2rem] border border-border/70 bg-card/90 shadow-sm backdrop-blur transition-shadow hover:shadow-xl hover:shadow-emerald-950/5"
+                        className="group flex h-full flex-col overflow-hidden rounded-[2rem] border border-border/70 bg-card/90 shadow-sm backdrop-blur transition-shadow hover:shadow-xl hover:shadow-emerald-950/5"
                       >
                         <div
                           className={cn(
@@ -209,7 +209,7 @@ export default function WishlistPage() {
                               <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
                                 {product.storeName || "GreenBasket"}
                               </p>
-                              <h2 className="mt-1 text-lg font-extrabold tracking-tight text-brand-deep">
+                              <h2 className="mt-1 line-clamp-2 text-lg font-extrabold tracking-tight text-brand-deep">
                                 {product.name}
                               </h2>
                             </div>
@@ -228,7 +228,7 @@ export default function WishlistPage() {
                             {product.description}
                           </p>
 
-                          <div className="mt-5 flex items-center gap-2">
+                          <div className="mt-auto flex items-center gap-2 pt-5">
                             <button
                               type="button"
                               disabled={outOfStock}

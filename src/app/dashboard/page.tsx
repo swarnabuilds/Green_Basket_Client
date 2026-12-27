@@ -26,7 +26,7 @@ export default function DashboardPage() {
             <span className="grid size-20 place-items-center rounded-3xl bg-gradient-to-br from-lime-100 via-emerald-50 to-teal-100 text-primary shadow-inner">
               <Lock className="size-8" />
             </span>
-            <h1 className="mt-6 text-2xl font-extrabold tracking-tight text-brand-deep sm:text-3xl">
+            <h1 className="mt-6 text-3xl font-extrabold tracking-tight text-brand-deep sm:text-4xl">
               Sign in to view your dashboard
             </h1>
             <p className="mt-3 max-w-sm text-sm leading-relaxed text-muted-foreground">

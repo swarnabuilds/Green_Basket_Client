@@ -1146,7 +1146,7 @@ export default function ShopPage() {
               <Leaf className="size-3.5" />
               Fresh on the shelves
             </p>
-            <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-brand-deep sm:text-3xl">
+            <h2 className="mt-1 text-3xl font-extrabold tracking-tight text-brand-deep sm:text-4xl">
               {activeCategory === "All" ? "All fresh picks" : activeCategory}
               <span className="ml-2 align-middle text-base font-bold text-muted-foreground">
                 ({showPlaceholders ? "…" : totalResults})

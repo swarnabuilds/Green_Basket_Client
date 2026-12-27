@@ -127,7 +127,7 @@ export function AuthShell({
             }}
             className="w-full max-w-md rounded-[2rem] border border-border/70 bg-card p-6 shadow-xl shadow-emerald-950/5 sm:p-8"
           >
-            <h1 className="text-2xl font-extrabold tracking-tight text-brand-deep sm:text-3xl">
+            <h1 className="text-3xl font-extrabold tracking-tight text-brand-deep sm:text-4xl">
               {title}
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">

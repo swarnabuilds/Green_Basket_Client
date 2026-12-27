@@ -148,7 +148,7 @@ export default function CheckoutPaymentPage() {
             <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
               Secure payment
             </span>
-            <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-brand-deep sm:text-3xl">
+            <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-brand-deep sm:text-4xl">
               Checkout &amp; payment
             </h1>
           </div>

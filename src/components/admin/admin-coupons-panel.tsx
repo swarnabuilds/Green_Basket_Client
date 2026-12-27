@@ -210,7 +210,7 @@ export function AdminCouponsPanel() {
               <Ticket className="size-3.5" />
               Promotions
             </span>
-            <h2 className="mt-3 text-2xl font-extrabold tracking-tight sm:text-3xl">
+            <h2 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">
               Discount coupons
             </h2>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/70">

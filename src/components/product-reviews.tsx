@@ -262,7 +262,7 @@ export function ProductReviewsSection({
             <Sparkles className="size-3.5" />
             Reviews &amp; ratings
           </span>
-          <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-brand-deep sm:text-3xl">
+          <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-brand-deep sm:text-4xl">
             What shoppers say
           </h2>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">

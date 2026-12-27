@@ -195,7 +195,7 @@ export function CheckoutResultCard({
             >
               {eyebrow}
             </span>
-            <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-brand-deep sm:text-3xl">
+            <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-brand-deep sm:text-4xl">
               {title}
             </h1>
             {description && (

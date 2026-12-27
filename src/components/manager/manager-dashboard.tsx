@@ -874,7 +874,7 @@ export function ManagerDashboard({
         <div className="bg-grid-soft absolute inset-0 opacity-50" />
       </div>
 
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+      <div className="w-full px-4 py-8 sm:px-6 sm:py-10 lg:px-10 2xl:px-14">
         <DashboardHero
           eyebrow="Store Manager dashboard"
           icon={Store}

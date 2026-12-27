@@ -129,7 +129,7 @@ export function LoadingScreen({
         <p className="mt-8 text-[11px] font-extrabold uppercase tracking-[0.32em] text-primary">
           GreenBasket
         </p>
-        <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-brand-deep sm:text-3xl">
+        <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-brand-deep sm:text-4xl">
           {label}
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
@@ -562,7 +562,7 @@ export function ErrorScreen({
               <span className="size-1.5 animate-pulse rounded-full bg-rose-500" />
               Unexpected error
             </span>
-            <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-brand-deep sm:text-3xl">
+            <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-brand-deep sm:text-4xl">
               Something slipped off the shelf
             </h1>
             <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-muted-foreground">

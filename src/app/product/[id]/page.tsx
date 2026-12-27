@@ -1153,7 +1153,7 @@ function ProductDetailContent({
                 <Sparkles className="size-3.5" />
                 You might also like
               </span>
-              <h2 className="mt-1.5 text-2xl font-extrabold tracking-tight text-brand-deep sm:text-3xl">
+              <h2 className="mt-1.5 text-3xl font-extrabold tracking-tight text-brand-deep sm:text-4xl">
                 More from {product.storeName}
               </h2>
             </div>

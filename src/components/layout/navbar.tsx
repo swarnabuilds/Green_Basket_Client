@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { ScrollProgress } from "@/components/motion-ui";
+import { ThemeToggle } from "@/components/theme-provider";
 import { useToast } from "@/components/toast-provider";
 import { getErrorMessage } from "@/lib/api-client";
 import { authClient } from "@/lib/auth-client";
@@ -182,6 +183,7 @@ export function Navbar() {
           </div>
 
           <div className="flex items-center gap-2">
+            <ThemeToggle />
             <Link
               href="/wishlist"
               aria-label={`Wishlist with ${wishlistCount} ${wishlistCount === 1 ? "saved item" : "saved items"}`}

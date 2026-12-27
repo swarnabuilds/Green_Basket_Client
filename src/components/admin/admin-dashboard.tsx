@@ -960,7 +960,7 @@ export function AdminDashboard({
         <div className="absolute -right-24 top-1/2 size-96 rounded-full bg-emerald-300/20 blur-3xl" />
       </div>
 
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+      <div className="w-full px-4 py-8 sm:px-6 sm:py-10 lg:px-10 2xl:px-14">
         {/* Hero */}
         <section className="animate-fade-up relative overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-slate-950 via-emerald-950 to-green-900 p-6 text-white shadow-2xl shadow-emerald-950/25 sm:p-8 lg:p-10">
           <div

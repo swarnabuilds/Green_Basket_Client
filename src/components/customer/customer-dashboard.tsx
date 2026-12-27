@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   ArrowRight,
   CalendarDays,
+  ChartColumn,
   CircleCheckBig,
   CircleX,
   Clock,
@@ -19,6 +20,7 @@ import {
   ShoppingBasket,
   Sparkles,
   Store,
+  TrendingUp,
   UserRound,
   Wallet,
   type LucideIcon,
@@ -41,6 +43,7 @@ import {
   StatusBadge,
   formatDateTime,
   formatNumber,
+  orderMeta,
   type DashboardTab,
 } from "@/components/dashboard/shared";
 import { useToast } from "@/components/toast-provider";
@@ -92,6 +95,277 @@ const filterPillClass = (active: boolean) =>
 /* -------------------------------------------------------------------------- */
 /*  Small pieces                                                              */
 /* -------------------------------------------------------------------------- */
+
+const WEEKDAY_FORMATTER = new Intl.DateTimeFormat("en-US", {
+  weekday: "short",
+});
+const MONTH_DAY_FORMATTER = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+});
+
+type SpendingDay = {
+  key: string;
+  label: string;
+  dateLabel: string;
+  amount: number;
+};
+
+type StatusSlice = {
+  status: OrderStatus;
+  count: number;
+};
+
+function buildSpendingTrend(orders: Order[]): SpendingDay[] {
+  const today = new Date();
+  const days: SpendingDay[] = [];
+  const byKey = new Map<string, SpendingDay>();
+
+  for (let offset = 6; offset >= 0; offset -= 1) {
+    const date = new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate() - offset,
+    );
+    const day: SpendingDay = {
+      key: `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`,
+      label: WEEKDAY_FORMATTER.format(date),
+      dateLabel: MONTH_DAY_FORMATTER.format(date),
+      amount: 0,
+    };
+    days.push(day);
+    byKey.set(day.key, day);
+  }
+
+  for (const order of orders) {
+    if (order.status === "cancelled") continue;
+    if (!order.createdAt) continue;
+    const created = new Date(order.createdAt);
+    if (Number.isNaN(created.getTime())) continue;
+    const key = `${created.getFullYear()}-${created.getMonth()}-${created.getDate()}`;
+    const day = byKey.get(key);
+    if (day) day.amount += order.total;
+  }
+
+  return days;
+}
+
+function buildStatusBreakdown(orders: Order[]): StatusSlice[] {
+  const counts = new Map<OrderStatus, number>();
+  for (const order of orders) {
+    counts.set(order.status, (counts.get(order.status) ?? 0) + 1);
+  }
+  return (Object.keys(orderMeta) as OrderStatus[])
+    .filter((status) => (counts.get(status) ?? 0) > 0)
+    .map((status) => ({ status, count: counts.get(status) ?? 0 }));
+}
+
+function CustomerInsights({
+  orders,
+  loading,
+  error,
+  onRetry,
+}: {
+  orders: Order[];
+  loading: boolean;
+  error: string | null;
+  onRetry: () => void;
+}) {
+  const spendingTrend = useMemo(() => buildSpendingTrend(orders), [orders]);
+  const statusBreakdown = useMemo(
+    () => buildStatusBreakdown(orders),
+    [orders],
+  );
+  const spendingTotal = spendingTrend.reduce(
+    (sum, day) => sum + day.amount,
+    0,
+  );
+  const spendingMax = Math.max(1, ...spendingTrend.map((day) => day.amount));
+  const totalOrders = statusBreakdown.reduce(
+    (sum, slice) => sum + slice.count,
+    0,
+  );
+
+  const unavailable = Boolean(error) && orders.length === 0;
+
+  return (
+    <div className="grid gap-5 lg:grid-cols-[1.45fr_1fr]">
+      {/* Spending pulse */}
+      <div className="flex h-full flex-col rounded-3xl border border-border/70 bg-card p-5 shadow-sm sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
+              <ChartColumn className="size-3.5" />
+              Spending pulse
+            </span>
+            <h2 className="mt-1.5 text-lg font-extrabold text-brand-deep">
+              My spend · last 7 days
+            </h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Order value from your non-cancelled baskets.
+            </p>
+          </div>
+          <div className="rounded-2xl bg-secondary/70 px-4 py-2.5 text-right">
+            <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+              7-day total
+            </p>
+            <p className="text-base font-extrabold text-brand-deep">
+              {formatPrice(spendingTotal)}
+            </p>
+          </div>
+        </div>
+
+        {loading ? (
+          <Skeleton className="mt-6 h-44 rounded-2xl" />
+        ) : unavailable ? (
+          <div className="mt-6 flex h-44 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border bg-background/60 p-5 text-center">
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Spending history could not be loaded right now.
+            </p>
+            <button
+              type="button"
+              onClick={onRetry}
+              className="inline-flex h-9 items-center gap-2 rounded-full border border-border bg-card px-4 text-xs font-bold text-brand-deep transition-colors hover:bg-secondary"
+            >
+              <RefreshCw className="size-3.5" />
+              Retry chart
+            </button>
+          </div>
+        ) : (
+          <div
+            className="mt-7 flex h-44 items-stretch gap-2 sm:gap-3"
+            role="img"
+            aria-label={`Weekly spending over the last 7 days, total ${formatPrice(spendingTotal)}`}
+          >
+            {spendingTrend.map((day, index) => {
+              const heightPercent = Math.max(
+                5,
+                (day.amount / spendingMax) * 100,
+              );
+              return (
+                <div
+                  key={day.key}
+                  className="flex min-w-0 flex-1 flex-col items-center gap-2"
+                >
+                  <div className="flex w-full flex-1 items-end justify-center">
+                    <div
+                      title={`${day.dateLabel}: ${formatPrice(day.amount)}`}
+                      className="bar-grow relative w-full max-w-10 overflow-hidden rounded-t-xl bg-gradient-to-t from-emerald-700 via-emerald-500 to-lime-400 shadow-sm"
+                      style={{
+                        height: `${heightPercent}%`,
+                        animationDelay: `${Math.round(
+                          (0.08 + index * 0.05) * 1000,
+                        )}ms`,
+                      }}
+                    >
+                      <div className="absolute inset-x-0 top-0 h-1/3 bg-white/20" />
+                    </div>
+                  </div>
+                  <div className="text-center">
+                    <p className="text-[11px] font-bold text-brand-deep">
+                      {day.label}
+                    </p>
+                    <p className="hidden text-[10px] font-semibold text-muted-foreground sm:block">
+                      {day.amount > 0 ? formatPrice(day.amount) : "—"}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Order pipeline */}
+      <div className="flex h-full flex-col rounded-3xl border border-border/70 bg-card p-5 shadow-sm sm:p-6">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
+              <TrendingUp className="size-3.5" />
+              Order pipeline
+            </span>
+            <h2 className="mt-1.5 text-lg font-extrabold text-brand-deep">
+              Orders by status
+            </h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              A quick look at where your baskets stand.
+            </p>
+          </div>
+          <span className="shrink-0 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-bold text-muted-foreground">
+            {formatNumber(totalOrders)} total
+          </span>
+        </div>
+
+        {loading ? (
+          <div className="mt-6 space-y-4">
+            {Array.from({ length: 4 }).map((_, index) => (
+              <div key={index} className="space-y-2">
+                <div className="skeleton-shimmer h-3.5 w-2/5 rounded-full" />
+                <div className="skeleton-shimmer h-2 w-full rounded-full" />
+              </div>
+            ))}
+          </div>
+        ) : unavailable ? (
+          <div className="mt-6 flex flex-1 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border bg-background/60 p-5 text-center">
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Your order breakdown could not be loaded right now.
+            </p>
+            <button
+              type="button"
+              onClick={onRetry}
+              className="inline-flex h-9 items-center gap-2 rounded-full border border-border bg-card px-4 text-xs font-bold text-brand-deep transition-colors hover:bg-secondary"
+            >
+              <RefreshCw className="size-3.5" />
+              Retry chart
+            </button>
+          </div>
+        ) : statusBreakdown.length === 0 ? (
+          <div className="mt-6 flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-background/60 p-6 text-center">
+            <p className="text-sm font-bold text-brand-deep">
+              No orders to chart yet
+            </p>
+            <p className="mt-1 max-w-xs text-xs leading-relaxed text-muted-foreground">
+              Once you place your first order, its status breakdown will show
+              up here.
+            </p>
+          </div>
+        ) : (
+          <ul className="mt-6 flex-1 space-y-4">
+            {statusBreakdown.map(({ status, count }) => {
+              const meta = orderMeta[status];
+              const percent =
+                totalOrders > 0 ? Math.round((count / totalOrders) * 100) : 0;
+              return (
+                <li key={status}>
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="flex items-center gap-2 font-semibold text-foreground/80">
+                      <span className={cn("size-2 rounded-full", meta.dot)} />
+                      {meta.label}
+                    </span>
+                    <span className="text-xs font-bold text-muted-foreground">
+                      {formatNumber(count)} · {percent}%
+                    </span>
+                  </div>
+                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-secondary">
+                    <div
+                      className={cn(
+                        "bar-grow-x h-full rounded-full bg-gradient-to-r",
+                        meta.bar,
+                      )}
+                      style={{
+                        width: `${count > 0 ? Math.max(percent, 4) : 0}%`,
+                      }}
+                    />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
 
 function CustomerRecentOrders({
   orders,
@@ -462,8 +736,10 @@ export function CustomerDashboard({
           : false;
 
   const handleRefresh = () => {
-    if (tab === "overview") overviewQuery.refetch();
-    else if (tab === "orders") ordersQuery.refetch();
+    if (tab === "overview") {
+      overviewQuery.refetch();
+      ordersQuery.refresh();
+    } else if (tab === "orders") ordersQuery.refetch();
     else if (tab === "profile") profileQuery.refetch();
     else {
       refreshOverview();
@@ -515,7 +791,7 @@ export function CustomerDashboard({
         <div className="bg-grid-soft absolute inset-0 opacity-50" />
       </div>
 
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+      <div className="w-full px-4 py-8 sm:px-6 sm:py-10 lg:px-10 2xl:px-14">
         <DashboardHero
           eyebrow="Customer dashboard"
           icon={ShoppingBasket}
@@ -598,6 +874,13 @@ export function CustomerDashboard({
                         />
                       ))}
                     </div>
+
+                    <CustomerInsights
+                      orders={orders}
+                      loading={ordersQuery.loading && !ordersData}
+                      error={ordersData ? null : ordersQuery.error}
+                      onRetry={ordersQuery.refetch}
+                    />
 
                     <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
                       <CustomerRecentOrders
