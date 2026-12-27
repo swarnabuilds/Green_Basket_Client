@@ -173,11 +173,13 @@ export function ProductReviewsSection({
   productName,
   fallbackRating = 0,
   fallbackCount = 0,
+  onReviewSubmitted,
 }: {
   productId: string;
   productName: string;
   fallbackRating?: number;
   fallbackCount?: number;
+  onReviewSubmitted?: () => void;
 }) {
   const { toast } = useToast();
   const { data: session } = authClient.useSession();
@@ -238,6 +240,7 @@ export function ProductReviewsSection({
         description: "Thanks for sharing your experience with this product.",
       });
       refetch();
+      onReviewSubmitted?.();
     } catch (err) {
       const message = getErrorMessage(err, "We could not submit your review.");
       setSubmitError(message);

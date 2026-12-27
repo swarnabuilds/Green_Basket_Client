@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -19,11 +19,13 @@ import {
 } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { ScrollProgress } from "@/components/motion-ui";
+import { useToast } from "@/components/toast-provider";
+import { getErrorMessage } from "@/lib/api-client";
 import { authClient } from "@/lib/auth-client";
 import { getInitials } from "@/lib/format";
 import { resolveRole, roleLabels } from "@/lib/auth-role";
 import { useCartCount } from "@/lib/cart-store";
-import { useWishlistCount } from "@/lib/wishlist-store";
+import { useWishlistCount, useWishlistSync } from "@/lib/wishlist-store";
 import { cn } from "@/lib/utils";
 
 type NavLink = {
@@ -36,9 +38,27 @@ export function Navbar() {
   const router = useRouter();
   const { data: session, isPending } = authClient.useSession();
   const user = session?.user;
+  const { toast } = useToast();
   const cartCount = useCartCount();
   const wishlistCount = useWishlistCount();
   const reduceMotion = useReducedMotion();
+
+  const handleWishlistSyncError = useCallback(
+    (error: unknown) => {
+      console.error("[wishlist] Sync failed:", error);
+      toast({
+        variant: "error",
+        title: "Wishlist not synced",
+        description: getErrorMessage(
+          error,
+          "We could not save your wishlist right now. Please try again.",
+        ),
+      });
+    },
+    [toast],
+  );
+
+  useWishlistSync(user?.id, handleWishlistSyncError);
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);

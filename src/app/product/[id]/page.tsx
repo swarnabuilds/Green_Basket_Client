@@ -225,7 +225,7 @@ function ProductDetailView({ productId }: { productId: string }) {
     [productId],
   );
 
-  const { data, error, loading, refetch } = useAsyncData(
+  const { data, error, loading, refetch, refresh } = useAsyncData(
     load,
     "We could not load this product right now.",
   );
@@ -276,6 +276,7 @@ function ProductDetailView({ productId }: { productId: string }) {
       product={data.product}
       related={data.related}
       storeProductCount={data.storeProductCount}
+      onRefresh={refresh}
     />
   );
 }
@@ -288,10 +289,12 @@ function ProductDetailContent({
   product,
   related,
   storeProductCount,
+  onRefresh,
 }: {
   product: ApiProduct;
   related: ApiProduct[];
   storeProductCount: number;
+  onRefresh: () => void;
 }) {
   const { toast } = useToast();
   const cartCount = useCartCount();
@@ -1138,6 +1141,7 @@ function ProductDetailContent({
         productName={product.name}
         fallbackRating={product.rating}
         fallbackCount={product.reviews}
+        onReviewSubmitted={onRefresh}
       />
 
       {/* ------------------------- More from this store ----------------------- */}
