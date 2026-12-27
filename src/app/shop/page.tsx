@@ -70,7 +70,8 @@ const sortLabels: Record<string, string> = {
   "name-asc": "Name: A to Z",
 };
 
-const PAGE_SIZE = 12;
+const DEFAULT_PAGE_SIZE = 6;
+const PAGE_SIZE_OPTIONS = [6, 12, 24];
 
 type PageToken = number | "ellipsis";
 
@@ -176,6 +177,7 @@ type SampleFilterParams = {
   inStockOnly: boolean;
   onSaleOnly: boolean;
   page: number;
+  pageSize: number;
 };
 
 function buildSampleResult(
@@ -250,16 +252,16 @@ function buildSampleResult(
   });
 
   const total = sorted.length;
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(total / params.pageSize));
   const currentPage = Math.min(Math.max(1, params.page), totalPages);
-  const pageStart = (currentPage - 1) * PAGE_SIZE;
-  const pageProducts = sorted.slice(pageStart, pageStart + PAGE_SIZE);
+  const pageStart = (currentPage - 1) * params.pageSize;
+  const pageProducts = sorted.slice(pageStart, pageStart + params.pageSize);
 
   return {
     products: pageProducts,
     pagination: {
       page: currentPage,
-      limit: PAGE_SIZE,
+      limit: params.pageSize,
       total,
       totalPages,
       hasNextPage: currentPage < totalPages,
@@ -281,12 +283,46 @@ export default function ShopPage() {
   const [minRating, setMinRating] = useState(0);
   const [inStockOnly, setInStockOnly] = useState(false);
   const [onSaleOnly, setOnSaleOnly] = useState(false);
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(() => {
+    if (typeof window === "undefined") return 1;
+    const requested = Number(
+      new URLSearchParams(window.location.search).get("page"),
+    );
+    return Number.isInteger(requested) && requested > 0 ? requested : 1;
+  });
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [liveEnabled, setLiveEnabled] = useState(true);
   const [liveData, setLiveData] = useState<ShopResult | null>(null);
   const [settledKey, setSettledKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const resultsRef = useRef<HTMLDivElement | null>(null);
+  const pushPageHistoryRef = useRef(false);
+
+  /* ------------------------------ Page URL -------------------------------- */
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (page > 1) url.searchParams.set("page", String(page));
+    else url.searchParams.delete("page");
+    const nextUrl = `${url.pathname}${url.search}${url.hash}`;
+    if (pushPageHistoryRef.current) {
+      window.history.pushState(null, "", nextUrl);
+      pushPageHistoryRef.current = false;
+    } else if (url.href !== window.location.href) {
+      window.history.replaceState(null, "", nextUrl);
+    }
+  }, [page]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      const requested = Number(
+        new URLSearchParams(window.location.search).get("page"),
+      );
+      setPage(Number.isInteger(requested) && requested > 0 ? requested : 1);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
   const sampleFacets = useMemo(() => buildSampleFacets(), []);
 
@@ -323,6 +359,7 @@ export default function ShopPage() {
     onSaleOnly ? "1" : "0",
     sort,
     page,
+    pageSize,
   ].join("|");
 
   /* --------------------------- Live catalogue query ----------------------- */
@@ -344,14 +381,15 @@ export default function ShopPage() {
         onSale: onSaleOnly,
         sort,
         page,
-        limit: PAGE_SIZE,
+        limit: pageSize,
       },
       controller.signal,
     )
       .then((response) => {
         if (cancelled) return;
-        if (response.pagination.page > response.pagination.totalPages) {
-          setPage(response.pagination.totalPages);
+        if (response.pagination.page !== page) {
+          // The requested page was out of range; align state with the last page.
+          setPage(response.pagination.page);
           return;
         }
         setLiveData(response);
@@ -391,6 +429,7 @@ export default function ShopPage() {
     onSaleOnly,
     sort,
     page,
+    pageSize,
   ]);
 
   const source: "loading" | "live" | "sample" = !liveEnabled
@@ -468,6 +507,7 @@ export default function ShopPage() {
           inStockOnly,
           onSaleOnly,
           page,
+          pageSize,
         },
         sampleFacets,
       ),
@@ -481,6 +521,7 @@ export default function ShopPage() {
       inStockOnly,
       onSaleOnly,
       page,
+      pageSize,
       sampleFacets,
     ],
   );
@@ -492,9 +533,10 @@ export default function ShopPage() {
   const totalPages = pagination?.totalPages ?? 1;
   const currentPage = pagination?.page ?? 1;
   const totalResults = pagination?.total ?? 0;
+  const activePageSize = pagination?.limit ?? pageSize;
   const rangeStart =
-    totalResults === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1;
-  const rangeEnd = Math.min(currentPage * PAGE_SIZE, totalResults);
+    totalResults === 0 ? 0 : (currentPage - 1) * activePageSize + 1;
+  const rangeEnd = Math.min(currentPage * activePageSize, totalResults);
   const fullCatalogCount = facets?.summary.totalProducts ?? 0;
 
   const normalizedQuery = query.trim().toLowerCase();
@@ -517,6 +559,8 @@ export default function ShopPage() {
 
   const goToPage = (nextPage: number) => {
     const clamped = Math.min(Math.max(1, nextPage), totalPages);
+    if (clamped === page) return;
+    pushPageHistoryRef.current = true;
     setPage(clamped);
     const node = resultsRef.current;
     if (node) {
@@ -1124,6 +1168,26 @@ export default function ShopPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-[11px] font-semibold text-muted-foreground">
+              <label htmlFor="shop-page-size">Show</label>
+              <select
+                id="shop-page-size"
+                value={pageSize}
+                onChange={(event) => {
+                  setPageSize(Number(event.target.value));
+                  setPage(1);
+                }}
+                aria-label="Products per page"
+                className="cursor-pointer rounded-full bg-transparent text-[11px] font-bold text-brand-deep outline-none"
+              >
+                {PAGE_SIZE_OPTIONS.map((size) => (
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
+                ))}
+              </select>
+              <span>per page</span>
+            </div>
             {normalizedQuery.length > 0 && (
               <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-[11px] font-semibold text-muted-foreground">
                 <Search className="size-3" />
