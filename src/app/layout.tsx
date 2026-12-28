@@ -7,6 +7,7 @@ import { Footer } from "@/components/layout/footer";
 import { MotionProvider, RouteTransition } from "@/components/motion-ui";
 import { ThemeProvider, themeInitScript } from "@/components/theme-provider";
 import { ToastProvider } from "@/components/toast-provider";
+import { AiAssistantWidget } from "@/components/assistant/ai-assistant-widget";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -46,6 +47,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 <RouteTransition>{children}</RouteTransition>
               </main>
               <Footer />
+              <AiAssistantWidget />
             </ToastProvider>
           </MotionProvider>
         </ThemeProvider>
