@@ -1,7 +1,6 @@
 import { apiRequest } from "@/lib/api-client";
 import type {
   DashboardProfile,
-  DeliveryInfo,
   Order,
   OrderStatus,
   PaymentStatus,
@@ -16,18 +15,6 @@ export type CustomerOverview = {
     totalSpent: number;
   };
   recentOrders: Order[];
-};
-
-export type CheckoutInput = {
-  items: { productId: string; quantity: number }[];
-  delivery: DeliveryInfo;
-  couponCode?: string;
-};
-
-export type CheckoutResponse = {
-  order: Order;
-  paymentUrl: string;
-  provider: "demo" | "stripe" | string;
 };
 
 export function getCustomerOverview(signal?: AbortSignal) {
@@ -66,34 +53,6 @@ export function updateCustomerProfile(input: {
   return apiRequest<{ user: DashboardProfile; message: string }>(
     "/api/customer/profile",
     { method: "PATCH", json: input },
-  );
-}
-
-export function createCheckoutOrder(input: CheckoutInput) {
-  return apiRequest<CheckoutResponse>("/api/customer/checkout", {
-    method: "POST",
-    json: input,
-  });
-}
-
-export function completeOrderPayment(orderId: string, sessionId?: string) {
-  return apiRequest<{ order: Order; message: string }>(
-    `/api/customer/orders/${encodeURIComponent(orderId)}/payment/complete`,
-    { method: "POST", json: sessionId ? { sessionId } : {} },
-  );
-}
-
-export function failOrderPayment(orderId: string) {
-  return apiRequest<{ order: Order; message: string }>(
-    `/api/customer/orders/${encodeURIComponent(orderId)}/payment/fail`,
-    { method: "POST", json: {} },
-  );
-}
-
-export function cancelOrderPayment(orderId: string) {
-  return apiRequest<{ order: Order; message: string }>(
-    `/api/customer/orders/${encodeURIComponent(orderId)}/payment/cancel`,
-    { method: "POST", json: {} },
   );
 }
 

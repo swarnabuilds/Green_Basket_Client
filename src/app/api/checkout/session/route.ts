@@ -1,157 +1,140 @@
 import { NextResponse } from "next/server";
-import { API_BASE_URL } from "@/lib/api-client";
 import {
-  calculateCouponDiscount,
-  connectMongo,
-  getAppOrigin,
-  getStripe,
-  startStripeCheckoutForOrder,
-} from "@/lib/checkout-server";
-import { validateDeliveryInfo, type CheckoutSessionInput } from "@/lib/checkout-types";
+  backendJson,
+  callBackend,
+  requireProxyAuth,
+} from "@/lib/backend-proxy";
+import { validateDeliveryInfo } from "@/lib/checkout-types";
 import type { Order } from "@/lib/order-types";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
-function jsonError(message: string, status: number) {
-  return NextResponse.json({ message }, { status });
-}
+type CheckoutBody = {
+  items?: { productId?: string; quantity?: number }[];
+  delivery?: unknown;
+  couponCode?: string;
+  paymentMethod?: string;
+  provider?: string;
+};
 
-async function cancelBackendOrder(orderId: string, cookie: string | null) {
-  try {
-    await fetch(
-      `${API_BASE_URL}/api/customer/orders/${encodeURIComponent(orderId)}/payment/fail`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(cookie ? { cookie } : {}),
-        },
-        body: "{}",
-        cache: "no-store",
-      },
-    );
-  } catch {
-    // Best effort: stock cleanup is also handled by the Mongo fallback.
-  }
-}
+type BackendCheckoutPayload = {
+  order?: Order & { stripeSessionId?: string | null };
+  paymentUrl?: string | null;
+  provider?: string;
+  sessionId?: string | null;
+  transactionId?: string | null;
+};
 
+/**
+ * Single checkout entry point for the browser.
+ * Express owns stock reservation, coupon application, order creation and
+ * gateway session creation (Cash on Delivery or Stripe). This proxy never
+ * creates orders or Stripe sessions itself, preventing duplicate orders.
+ */
 export async function POST(request: Request) {
-  let body: CheckoutSessionInput;
-  try {
-    body = (await request.json()) as CheckoutSessionInput;
-  } catch {
-    return jsonError("Invalid checkout request.", 400);
-  }
+  const authResult = await requireProxyAuth(request);
+  if (!authResult.ok) return authResult.response;
 
-  const delivery = validateDeliveryInfo(body.delivery);
-  if ("error" in delivery) return jsonError(delivery.error, 400);
+  let body: CheckoutBody;
+  try {
+    body = (await request.json()) as CheckoutBody;
+  } catch {
+    return NextResponse.json(
+      { message: "Invalid checkout request." },
+      { status: 400 },
+    );
+  }
 
   if (!Array.isArray(body.items) || body.items.length === 0) {
-    return jsonError("Your cart is empty. Add a product before checking out.", 400);
+    return NextResponse.json(
+      { message: "Your cart is empty. Add a product before checking out." },
+      { status: 400 },
+    );
   }
   if (body.items.length > 50) {
-    return jsonError("Your cart has too many different products (maximum 50).", 400);
+    return NextResponse.json(
+      { message: "Your cart has too many different products (maximum 50)." },
+      { status: 400 },
+    );
   }
 
+  const items: { productId: string; quantity: number }[] = [];
   for (const item of body.items) {
     const productId = typeof item?.productId === "string" ? item.productId.trim() : "";
     const quantity = Math.floor(Number(item?.quantity));
     if (!productId || !Number.isInteger(quantity) || quantity < 1 || quantity > 99) {
-      return jsonError("Every cart item needs a valid product id and quantity (1–99).", 400);
+      return NextResponse.json(
+        { message: "Every cart item needs a valid product id and quantity (1–99)." },
+        { status: 400 },
+      );
     }
+    items.push({ productId, quantity });
   }
 
-  const cookie = request.headers.get("cookie");
+  const delivery = validateDeliveryInfo(body.delivery);
+  if ("error" in delivery) {
+    return NextResponse.json({ message: delivery.error }, { status: 400 });
+  }
 
-  try {
-    const stripe = getStripe();
-    const publishableKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
-    if (!publishableKey) {
-      return jsonError(
-        "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY is not configured in .env.",
-        500,
+  const rawMethod = String(body.paymentMethod || body.provider || "cod")
+    .trim()
+    .toLowerCase();
+  const paymentMethod =
+    rawMethod === "stripe" || rawMethod === "card"
+      ? "stripe"
+      : "cod";
+
+  const result = await callBackend("/api/customer/checkout", {
+    method: "POST",
+    headers: authResult.headers,
+    body: {
+      items,
+      delivery: delivery.value,
+      ...(typeof body.couponCode === "string" && body.couponCode.trim()
+        ? { couponCode: body.couponCode.trim() }
+        : {}),
+      paymentMethod,
+      provider: paymentMethod,
+    },
+  });
+
+  const payload = result.data as BackendCheckoutPayload | null;
+  if (result.status < 400 && payload?.order) {
+    const paymentUrl =
+      typeof payload.paymentUrl === "string" ? payload.paymentUrl.trim() : "";
+    const provider = payload.provider || paymentMethod;
+
+    if (!paymentUrl) {
+      return NextResponse.json(
+        {
+          message:
+            "The payment provider did not return a checkout URL. Please try another payment method.",
+        },
+        { status: 502 },
       );
-    }
-
-    // The backend validates products, stock, store rules, delivery info and
-    // creates the order + transaction records in MongoDB.
-    const orderResponse = await fetch(`${API_BASE_URL}/api/customer/checkout`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(cookie ? { cookie } : {}),
-      },
-      body: JSON.stringify({
-        items: body.items.map((item) => ({
-          productId: item.productId.trim(),
-          quantity: Math.floor(Number(item.quantity)),
-        })),
-        delivery: delivery.value,
-      }),
-      cache: "no-store",
-    });
-
-    const orderPayload = (await orderResponse.json().catch(() => null)) as {
-      order?: Order;
-      message?: string;
-      error?: string;
-    } | null;
-
-    if (!orderResponse.ok || !orderPayload?.order) {
-      return jsonError(
-        orderPayload?.message ||
-          orderPayload?.error ||
-          "We could not create your order. Please try again.",
-        orderResponse.status || 502,
-      );
-    }
-
-    const backendOrder = orderPayload.order;
-    const db = await connectMongo();
-
-    let discount = null;
-    if (typeof body.couponCode === "string" && body.couponCode.trim()) {
-      const result = await calculateCouponDiscount(
-        db,
-        body.couponCode,
-        backendOrder.subtotal,
-        cookie,
-      );
-      if ("error" in result) {
-        await cancelBackendOrder(backendOrder.id, cookie);
-        return jsonError(result.error, 400);
-      }
-      discount = result;
-    }
-
-    let checkout;
-    try {
-      checkout = await startStripeCheckoutForOrder(
-        db,
-        stripe,
-        { _id: backendOrder.id, ...backendOrder },
-        discount,
-        getAppOrigin(request),
-      );
-    } catch (stripeError) {
-      await cancelBackendOrder(backendOrder.id, cookie);
-      throw stripeError;
     }
 
     return NextResponse.json({
-      ...checkout,
-      orderId: backendOrder.id,
-      orderNumber: backendOrder.orderNumber,
-      provider: "stripe",
-      publishableKey,
+      url: paymentUrl,
+      paymentUrl,
+      sessionId:
+        payload.sessionId ||
+        (typeof payload.order.stripeSessionId === "string"
+          ? payload.order.stripeSessionId
+          : ""),
+      orderId: payload.order.id,
+      orderNumber: payload.order.orderNumber,
+      provider,
+      paymentMethod: provider,
+      publishableKey: process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || "",
+      transactionId: payload.transactionId || payload.order.transactionId || null,
+      order: payload.order,
     });
-  } catch (error) {
-    console.error("[checkout/session]", error);
-    return jsonError(
-      error instanceof Error
-        ? error.message
-        : "We could not start your Stripe checkout. Please try again.",
-      502,
-    );
   }
+
+  return backendJson(
+    result,
+    "We could not create your order. Please check your basket and try again.",
+  );
 }
