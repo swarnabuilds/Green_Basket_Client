@@ -31,7 +31,12 @@ export type ProductSearchParams = {
 
 export type ProductSearchFacets = {
   categories: { name: string; count: number }[];
-  stores: { name: string; count: number }[];
+  stores: {
+    id?: string | null;
+    storeId?: string | null;
+    name: string;
+    count: number;
+  }[];
   priceRange: { min: number; max: number };
   summary: {
     totalProducts: number;
@@ -109,6 +114,24 @@ export async function searchProducts(
   return apiRequest<ProductSearchResponse>(
     `/api/products${suffix ? `?${suffix}` : ""}`,
     { signal: signal ?? params.signal },
+  );
+}
+
+export type ProductDetailResponse = {
+  product: ApiProduct;
+  related: ApiProduct[];
+  store: { id: string; name: string; active: boolean } | null;
+  storeProductCount: number;
+};
+
+/**
+ * Loads a single product by MongoDB id or slug along with related items and
+ * store metadata from the backend.
+ */
+export function getProductById(id: string, signal?: AbortSignal) {
+  return apiRequest<ProductDetailResponse>(
+    `/api/products/${encodeURIComponent(id)}`,
+    { signal },
   );
 }
 

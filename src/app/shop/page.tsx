@@ -170,6 +170,7 @@ function buildSampleFacets(): ProductSearchFacets {
 type SampleFilterParams = {
   search: string;
   category: string;
+  storeId?: string;
   sort: string;
   minPrice?: number;
   maxPrice?: number;
@@ -195,6 +196,14 @@ function buildSampleResult(
     if (
       params.category !== "All" &&
       product.category.toLowerCase() !== params.category.toLowerCase()
+    ) {
+      return false;
+    }
+
+    if (
+      params.storeId &&
+      product.storeId !== params.storeId &&
+      product.storeName !== params.storeId
     ) {
       return false;
     }
@@ -273,6 +282,7 @@ function buildSampleResult(
 
 export default function ShopPage() {
   const [selectedCategory, setSelectedCategory] = useState("All");
+  const [selectedStore, setSelectedStore] = useState("");
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [minPriceInput, setMinPriceInput] = useState("");
@@ -352,6 +362,7 @@ export default function ShopPage() {
   const requestKey = [
     debouncedQuery,
     selectedCategory,
+    selectedStore,
     appliedMinPrice ?? "",
     appliedMaxPrice ?? "",
     minRating,
@@ -374,6 +385,7 @@ export default function ShopPage() {
       {
         search: debouncedQuery,
         category: selectedCategory,
+        storeId: selectedStore || undefined,
         minPrice: appliedMinPrice,
         maxPrice: appliedMaxPrice,
         minRating: minRating > 0 ? minRating : undefined,
@@ -422,6 +434,7 @@ export default function ShopPage() {
     requestKey,
     debouncedQuery,
     selectedCategory,
+    selectedStore,
     appliedMinPrice,
     appliedMaxPrice,
     minRating,
@@ -494,12 +507,27 @@ export default function ShopPage() {
 
   /* ------------------------- Sample fallback results ---------------------- */
 
+  const storeOptions = useMemo(() => {
+    if (!facets) return [] as { value: string; label: string; count: number }[];
+    return facets.stores.map((store) => ({
+      value: store.storeId || store.id || store.name,
+      label: store.name,
+      count: store.count,
+    }));
+  }, [facets]);
+
+  const selectedStoreLabel = selectedStore
+    ? storeOptions.find((option) => option.value === selectedStore)?.label ||
+      selectedStore
+    : null;
+
   const sampleResult = useMemo(
     () =>
       buildSampleResult(
         {
           search: debouncedQuery,
           category: activeCategory,
+          storeId: selectedStore || undefined,
           sort,
           minPrice: appliedMinPrice,
           maxPrice: appliedMaxPrice,
@@ -514,6 +542,7 @@ export default function ShopPage() {
     [
       debouncedQuery,
       activeCategory,
+      selectedStore,
       sort,
       appliedMinPrice,
       appliedMaxPrice,
@@ -550,6 +579,7 @@ export default function ShopPage() {
           : null;
   const hasFilters =
     activeCategory !== "All" ||
+    Boolean(selectedStore) ||
     normalizedQuery.length > 0 ||
     sort !== "featured" ||
     priceFilterLabel !== null ||
@@ -585,6 +615,7 @@ export default function ShopPage() {
 
   const resetFilters = () => {
     setSelectedCategory("All");
+    setSelectedStore("");
     setQuery("");
     setDebouncedQuery("");
     setMinPriceInput("");
@@ -1005,6 +1036,34 @@ export default function ShopPage() {
 
               <div className="flex flex-col gap-1">
                 <label
+                  htmlFor="shop-store"
+                  className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground"
+                >
+                  Store
+                </label>
+                <div className="relative">
+                  <select
+                    id="shop-store"
+                    value={selectedStore}
+                    onChange={(event) => {
+                      setSelectedStore(event.target.value);
+                      setPage(1);
+                    }}
+                    className="h-10 w-44 cursor-pointer appearance-none rounded-full border border-border bg-background pl-3.5 pr-8 text-xs font-bold text-brand-deep outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
+                  >
+                    <option value="">All stores</option>
+                    {storeOptions.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label} ({option.count})
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label
                   htmlFor="shop-min-price"
                   className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground"
                 >
@@ -1148,6 +1207,7 @@ export default function ShopPage() {
             </p>
             <h2 className="mt-1 text-3xl font-extrabold tracking-tight text-brand-deep sm:text-4xl">
               {activeCategory === "All" ? "All fresh picks" : activeCategory}
+              {selectedStoreLabel ? ` · ${selectedStoreLabel}` : ""}
               <span className="ml-2 align-middle text-base font-bold text-muted-foreground">
                 ({showPlaceholders ? "…" : totalResults})
               </span>

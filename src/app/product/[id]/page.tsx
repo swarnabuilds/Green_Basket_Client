@@ -50,7 +50,8 @@ import { useToast } from "@/components/toast-provider";
 import { authClient } from "@/lib/auth-client";
 import { addToCart, useCartCount } from "@/lib/cart-store";
 import type { ApiProduct } from "@/lib/product-api";
-import { getProducts } from "@/lib/product-api";
+import { getProductById, getProducts } from "@/lib/product-api";
+import { ApiError } from "@/lib/api-client";
 import { toggleWishlist, useIsWishlisted } from "@/lib/wishlist-store";
 import { useAsyncData } from "@/lib/use-async-data";
 import { cn } from "@/lib/utils";
@@ -199,14 +200,34 @@ type ProductDetailData = {
 function ProductDetailView({ productId }: { productId: string }) {
   const load = useCallback(
     async (signal: AbortSignal): Promise<ProductDetailData> => {
+      const notFoundMessage =
+        "We could not find this product. It may have been removed from the shop.";
+
+      try {
+        const detail = await getProductById(productId, signal);
+        return {
+          product: detail.product,
+          related: detail.related.filter(
+            (item) => item.id !== detail.product.id,
+          ),
+          storeProductCount: detail.storeProductCount,
+        };
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) {
+          throw new Error(notFoundMessage);
+        }
+        if (error instanceof DOMException && error.name === "AbortError") {
+          throw error;
+        }
+      }
+
+      // Fallback: resolve from the full catalogue if the detail endpoint hiccups.
       const all = await getProducts(signal);
       const product = all.find(
         (item) => item.id === productId || item.slug === productId,
       );
       if (!product) {
-        throw new Error(
-          "We could not find this product. It may have been removed from the shop.",
-        );
+        throw new Error(notFoundMessage);
       }
 
       const fromStore = all.filter(
