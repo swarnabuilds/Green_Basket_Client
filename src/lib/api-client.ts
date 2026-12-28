@@ -1,6 +1,10 @@
+import { clearAuthTokenCache, getAuthToken } from "@/lib/auth-token";
+
 export const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000"
-).replace(/\/+$/, "");
+)
+  .trim()
+  .replace(/\/+$/, "");
 
 export class ApiError extends Error {
   status: number;
@@ -27,6 +31,7 @@ export async function apiRequest<T>(
   options: RequestOptions = {},
 ): Promise<T> {
   const { method = "GET", json, signal } = options;
+  const token = await getAuthToken();
 
   let response: Response;
   try {
@@ -35,8 +40,10 @@ export async function apiRequest<T>(
       credentials: "include",
       cache: "no-store",
       signal,
-      headers:
-        json !== undefined ? { "Content-Type": "application/json" } : undefined,
+      headers: {
+        ...(json !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
       body: json !== undefined ? JSON.stringify(json) : undefined,
     });
   } catch (error) {
@@ -57,6 +64,7 @@ export async function apiRequest<T>(
   }
 
   if (!response.ok) {
+    if (response.status === 401) clearAuthTokenCache();
     const data = payload as { message?: string; error?: string } | null;
     throw new ApiError(
       data?.message ||

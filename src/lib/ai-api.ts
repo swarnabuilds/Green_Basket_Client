@@ -1,4 +1,5 @@
 import { API_BASE_URL } from "@/lib/api-client";
+import { clearAuthTokenCache, getAuthToken } from "@/lib/auth-token";
 import type { ApiProduct } from "@/lib/product-api";
 
 export type AiHistoryTurn = {
@@ -149,14 +150,19 @@ export async function askGroceryAssistant({
   }, CLIENT_TIMEOUT_MS);
 
   try {
+    const token = await getAuthToken();
     const response = await fetch(`${API_BASE_URL}/api/ai/assistant`, {
       method: "POST",
       credentials: "include",
       cache: "no-store",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
       body: JSON.stringify({ message, history }),
       signal: controller.signal,
     });
+    if (response.status === 401) clearAuthTokenCache();
 
     let payload: Record<string, unknown> | null = null;
     try {
