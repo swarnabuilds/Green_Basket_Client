@@ -3,7 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
 import { Navbar } from "@/components/layout/navbar";
-import { Footer } from "@/components/layout/footer";
+import { SiteFooter } from "@/components/layout/site-footer";
 import { MotionProvider, RouteTransition } from "@/components/motion-ui";
 import { ThemeProvider, themeInitScript } from "@/components/theme-provider";
 import { ToastProvider } from "@/components/toast-provider";
@@ -46,7 +46,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <main className="flex-1">
                 <RouteTransition>{children}</RouteTransition>
               </main>
-              <Footer />
+              <SiteFooter />
               <AiAssistantWidget />
             </ToastProvider>
           </MotionProvider>

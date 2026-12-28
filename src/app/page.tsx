@@ -5,6 +5,7 @@ import {
   BadgeDollarSign,
   Check,
   Leaf,
+  ShieldCheck,
   Sprout,
   Truck,
 } from "lucide-react";
@@ -49,6 +50,17 @@ const features = [
     highlight: "Live updates from shelf to door",
     accent: "from-sky-500 to-teal-400",
     glow: "bg-sky-300/40",
+  },
+  {
+    number: "04",
+    icon: ShieldCheck,
+    tagline: "Protected checkout",
+    title: "Secure Payment System",
+    description:
+      "Pay with Cash on Delivery or Stripe's encrypted card checkout. Your payment details never touch our servers.",
+    highlight: "Stripe Checkout & COD verified server-side",
+    accent: "from-violet-500 to-emerald-500",
+    glow: "bg-violet-300/35",
   },
 ];
 
@@ -208,12 +220,12 @@ export default function Home() {
               Why Choose GreenBasket?
             </h2>
             <p className="mt-4 text-base leading-relaxed text-muted-foreground">
-              Three simple promises make every basket better — fresher food,
-              fairer prices and doorstep delivery you can count on.
+              Four simple promises make every basket better — fresher food,
+              fairer prices, doorstep delivery and secure payments you can count on.
             </p>
           </Reveal>
 
-          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {features.map((feature, index) => (
               <Reveal
                 key={feature.title}
