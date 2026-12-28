@@ -28,6 +28,10 @@ import {
 import { CartPanel } from "@/components/cart/cart-panel";
 import { ProfileEditor } from "@/components/dashboard/profile-editor";
 import {
+  StatusDonutChart,
+  TrendAreaChart,
+} from "@/components/dashboard/analytics-charts";
+import {
   DashboardHero,
   DashboardTabs,
   EmptyState,
@@ -70,6 +74,17 @@ const CANCELLABLE_STATUSES: OrderStatus[] = [
   "confirmed",
   "processing",
 ];
+
+const STATUS_CHART_COLORS: Record<OrderStatus, string> = {
+  pending: "#f59e0b",
+  confirmed: "#14b8a6",
+  processing: "#0ea5e9",
+  ready_for_delivery: "#8b5cf6",
+  out_for_delivery: "#6366f1",
+  shipped: "#6366f1",
+  delivered: "#10b981",
+  cancelled: "#f43f5e",
+};
 
 const BASE_TABS: DashboardTab<TabId>[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
@@ -180,7 +195,6 @@ function CustomerInsights({
     (sum, day) => sum + day.amount,
     0,
   );
-  const spendingMax = Math.max(1, ...spendingTrend.map((day) => day.amount));
   const totalOrders = statusBreakdown.reduce(
     (sum, slice) => sum + slice.count,
     0,
@@ -232,47 +246,12 @@ function CustomerInsights({
             </button>
           </div>
         ) : (
-          <div
-            className="mt-7 flex h-44 items-stretch gap-2 sm:gap-3"
-            role="img"
-            aria-label={`Weekly spending over the last 7 days, total ${formatPrice(spendingTotal)}`}
-          >
-            {spendingTrend.map((day, index) => {
-              const heightPercent = Math.max(
-                5,
-                (day.amount / spendingMax) * 100,
-              );
-              return (
-                <div
-                  key={day.key}
-                  className="flex min-w-0 flex-1 flex-col items-center gap-2"
-                >
-                  <div className="flex w-full flex-1 items-end justify-center">
-                    <div
-                      title={`${day.dateLabel}: ${formatPrice(day.amount)}`}
-                      className="bar-grow relative w-full max-w-10 overflow-hidden rounded-t-xl bg-gradient-to-t from-emerald-700 via-emerald-500 to-lime-400 shadow-sm"
-                      style={{
-                        height: `${heightPercent}%`,
-                        animationDelay: `${Math.round(
-                          (0.08 + index * 0.05) * 1000,
-                        )}ms`,
-                      }}
-                    >
-                      <div className="absolute inset-x-0 top-0 h-1/3 bg-white/20" />
-                    </div>
-                  </div>
-                  <div className="text-center">
-                    <p className="text-[11px] font-bold text-brand-deep">
-                      {day.label}
-                    </p>
-                    <p className="hidden text-[10px] font-semibold text-muted-foreground sm:block">
-                      {day.amount > 0 ? formatPrice(day.amount) : "—"}
-                    </p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <TrendAreaChart
+            data={spendingTrend.map((day) => ({
+              label: day.label,
+              value: Math.round(day.amount * 100) / 100,
+            }))}
+          />
         )}
       </div>
 
@@ -330,37 +309,13 @@ function CustomerInsights({
             </p>
           </div>
         ) : (
-          <ul className="mt-6 flex-1 space-y-4">
-            {statusBreakdown.map(({ status, count }) => {
-              const meta = orderMeta[status];
-              const percent =
-                totalOrders > 0 ? Math.round((count / totalOrders) * 100) : 0;
-              return (
-                <li key={status}>
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="flex items-center gap-2 font-semibold text-foreground/80">
-                      <span className={cn("size-2 rounded-full", meta.dot)} />
-                      {meta.label}
-                    </span>
-                    <span className="text-xs font-bold text-muted-foreground">
-                      {formatNumber(count)} · {percent}%
-                    </span>
-                  </div>
-                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-secondary">
-                    <div
-                      className={cn(
-                        "bar-grow-x h-full rounded-full bg-gradient-to-r",
-                        meta.bar,
-                      )}
-                      style={{
-                        width: `${count > 0 ? Math.max(percent, 4) : 0}%`,
-                      }}
-                    />
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+          <StatusDonutChart
+            data={statusBreakdown.map(({ status, count }) => ({
+              name: orderMeta[status].label,
+              value: count,
+              color: STATUS_CHART_COLORS[status] || "#10b981",
+            }))}
+          />
         )}
       </div>
     </div>

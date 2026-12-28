@@ -38,6 +38,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { AdminCouponsPanel } from "@/components/admin/admin-coupons-panel";
+import { PasswordChangeCard } from "@/components/dashboard/password-change-card";
+import { TrendAreaChart } from "@/components/dashboard/analytics-charts";
 import { useToast } from "@/components/toast-provider";
 import {
   EmptyState,
@@ -865,9 +867,6 @@ export function AdminDashboard({
   const weekRevenue = overview
     ? overview.revenueTrend.reduce((sum, day) => sum + day.revenue, 0)
     : 0;
-  const maxTrendValue = overview
-    ? Math.max(...overview.revenueTrend.map((day) => day.revenue), 1)
-    : 1;
   const totalOrderCount = overview
     ? ORDER_STATUSES.reduce(
         (sum, status) => sum + overview.ordersByStatus[status],
@@ -1091,7 +1090,7 @@ export function AdminDashboard({
                 aria-selected={active}
                 onClick={() => handleTabChange(item.id)}
                 className={cn(
-                  "relative inline-flex h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 text-sm font-bold transition-colors",
+                  "relative inline-flex h-11 shrink-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 text-sm font-bold transition-colors",
                   active
                     ? "text-white"
                     : "text-muted-foreground hover:bg-secondary hover:text-brand-deep",
@@ -1171,45 +1170,12 @@ export function AdminDashboard({
                           </div>
                         </div>
 
-                        <div className="mt-8 flex h-56 items-stretch gap-2 sm:gap-4">
-                          {overview.revenueTrend.map((day, index) => {
-                            const heightPercent = Math.max(
-                              5,
-                              (day.revenue / maxTrendValue) * 100,
-                            );
-                            return (
-                              <div
-                                key={day.date}
-                                className="flex min-w-0 flex-1 flex-col items-center gap-2"
-                              >
-                                <div className="flex w-full flex-1 items-end justify-center">
-                                  <div
-                                    title={`${day.label}: ${formatPrice(day.revenue)}`}
-                                    className="bar-grow relative w-full max-w-12 overflow-hidden rounded-t-2xl bg-gradient-to-t from-emerald-700 via-emerald-500 to-lime-400 shadow-md shadow-emerald-900/10"
-                                    style={{
-                                      height: `${heightPercent}%`,
-                                      animationDelay: `${Math.round(
-                                        (0.08 + index * 0.05) * 1000,
-                                      )}ms`,
-                                    }}
-                                  >
-                                    <div className="absolute inset-x-0 top-0 h-1/3 bg-white/20" />
-                                  </div>
-                                </div>
-                                <div className="text-center">
-                                  <p className="text-[11px] font-bold text-brand-deep">
-                                    {day.label}
-                                  </p>
-                                  <p className="hidden text-[10px] font-semibold text-muted-foreground sm:block">
-                                    {day.revenue > 0
-                                      ? formatPrice(day.revenue)
-                                      : "—"}
-                                  </p>
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
+                        <TrendAreaChart
+                          data={overview.revenueTrend.map((day) => ({
+                            label: day.label,
+                            value: day.revenue,
+                          }))}
+                        />
                       </div>
 
                       {/* Right column: order pipeline + payment mix */}
@@ -2127,7 +2093,8 @@ export function AdminDashboard({
                       </div>
                     </div>
 
-                    {/* Edit form */}
+                    {/* Edit form + password security */}
+                    <div className="space-y-5">
                     <div
                       className="animate-fade-up rounded-3xl border border-border/70 bg-card p-5 shadow-sm sm:p-6"
                       style={{ animationDelay: "60ms" }}
@@ -2305,6 +2272,8 @@ export function AdminDashboard({
                           </button>
                         </div>
                       </form>
+                    </div>
+                    <PasswordChangeCard />
                     </div>
                   </div>
                 ) : null}

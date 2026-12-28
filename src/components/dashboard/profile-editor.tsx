@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useToast } from "@/components/toast-provider";
 import { Avatar, Spinner, formatDate } from "@/components/dashboard/shared";
+import { PasswordChangeCard } from "@/components/dashboard/password-change-card";
 import { getErrorMessage } from "@/lib/api-client";
 import { uploadImageToImgbb } from "@/lib/image";
 import type { DashboardProfile } from "@/lib/order-types";
@@ -232,7 +233,8 @@ export function ProfileEditor({
         </div>
       </aside>
 
-      {/* Edit form */}
+      {/* Edit form + password security */}
+      <div className="space-y-5">
       <div
         className="animate-fade-up rounded-3xl border border-border/70 bg-card p-5 shadow-sm sm:p-7"
         style={{ animationDelay: "60ms" }}
@@ -436,6 +438,8 @@ export function ProfileEditor({
             </div>
           </div>
         </form>
+      </div>
+      <PasswordChangeCard />
       </div>
     </div>
   );

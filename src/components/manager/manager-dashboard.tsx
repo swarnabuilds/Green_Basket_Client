@@ -32,6 +32,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { ProfileEditor } from "@/components/dashboard/profile-editor";
+import { TrendAreaChart } from "@/components/dashboard/analytics-charts";
 import {
   DashboardHero,
   DashboardTabs,
@@ -362,6 +363,12 @@ function StoreProductCard({
               </p>
             )}
           </div>
+          <p className="text-[11px] font-semibold text-muted-foreground">
+            Stock:{" "}
+            <span className="font-extrabold text-brand-deep">
+              {product.stock}
+            </span>
+          </p>
         </div>
 
         <div className="mt-4 grid grid-cols-2 gap-2 border-t border-border/60 pt-3">
@@ -660,9 +667,7 @@ export function ManagerDashboard({
   const salesTrendTotal = overview
     ? overview.salesTrend.reduce((sum, day) => sum + day.revenue, 0)
     : 0;
-  const salesTrendMax = overview
-    ? Math.max(...overview.salesTrend.map((day) => day.revenue), 1)
-    : 1;
+
   const topProductMax = overview
     ? Math.max(...overview.topProducts.map((product) => product.revenue), 1)
     : 1;
@@ -992,45 +997,12 @@ export function ManagerDashboard({
                           </div>
                         </div>
 
-                        <div className="mt-7 flex h-44 items-stretch gap-2 sm:gap-3">
-                          {overview.salesTrend.map((day, index) => {
-                            const heightPercent = Math.max(
-                              5,
-                              (day.revenue / salesTrendMax) * 100,
-                            );
-                            return (
-                              <div
-                                key={day.date}
-                                className="flex min-w-0 flex-1 flex-col items-center gap-2"
-                              >
-                                <div className="flex w-full flex-1 items-end justify-center">
-                                  <div
-                                    title={`${day.label}: ${formatPrice(day.revenue)}`}
-                                    className="bar-grow relative w-full max-w-10 overflow-hidden rounded-t-xl bg-gradient-to-t from-emerald-700 via-emerald-500 to-lime-400 shadow-sm"
-                                    style={{
-                                      height: `${heightPercent}%`,
-                                      animationDelay: `${Math.round(
-                                        (0.08 + index * 0.05) * 1000,
-                                      )}ms`,
-                                    }}
-                                  >
-                                    <div className="absolute inset-x-0 top-0 h-1/3 bg-white/20" />
-                                  </div>
-                                </div>
-                                <div className="text-center">
-                                  <p className="text-[11px] font-bold text-brand-deep">
-                                    {day.label}
-                                  </p>
-                                  <p className="hidden text-[10px] font-semibold text-muted-foreground sm:block">
-                                    {day.revenue > 0
-                                      ? formatPrice(day.revenue)
-                                      : "—"}
-                                  </p>
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
+                        <TrendAreaChart
+                          data={overview.salesTrend.map((day) => ({
+                            label: day.label,
+                            value: day.revenue,
+                          }))}
+                        />
                       </div>
 
                       {/* Top products */}
