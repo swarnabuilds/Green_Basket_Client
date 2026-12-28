@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
+  Banknote,
   CreditCard,
   Loader2,
   Lock,
@@ -23,31 +24,63 @@ import {
   CheckoutSteps,
   CheckoutSummaryCard,
   EmptyCheckout,
-  StripeTrustBadge,
+  PaymentTrustBadge,
   calculateTotals,
 } from "@/components/checkout/checkout-summary";
 import { useToast } from "@/components/toast-provider";
 import { getErrorMessage } from "@/lib/api-client";
-import { clearDeliveryInfo, useSavedDelivery } from "@/lib/checkout-delivery";
-import { getStripeJs, startStripeCheckout } from "@/lib/checkout-client";
+import { useSavedDelivery } from "@/lib/checkout-delivery";
+import {
+  getPaymentMethods,
+  getStripeJs,
+  startCheckout,
+} from "@/lib/checkout-client";
+import type {
+  CheckoutPaymentMethod,
+  PaymentMethodsConfig,
+} from "@/lib/checkout-types";
 import { useCheckoutCoupon } from "@/lib/use-checkout-coupon";
 import { useCartProducts } from "@/lib/use-cart-products";
 import { useHydrated } from "@/lib/cart-store";
+import { authClient } from "@/lib/auth-client";
+import { cn } from "@/lib/utils";
 
 export default function CheckoutPaymentPage() {
   const router = useRouter();
   const { toast } = useToast();
+  const { data: session, isPending: sessionPending } = authClient.useSession();
   const { entries, loading, error: cartError, hydrated } = useCartProducts();
   const appHydrated = useHydrated();
   const savedDelivery = useSavedDelivery();
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [methods, setMethods] = useState<PaymentMethodsConfig | null>(null);
+  const [selectedMethod, setSelectedMethod] =
+    useState<CheckoutPaymentMethod>("cod");
+
+  useEffect(() => {
+    if (!sessionPending && !session?.user) {
+      router.replace(
+        `/login?next=${encodeURIComponent("/checkout/payment")}`,
+      );
+    }
+  }, [sessionPending, session?.user, router]);
 
   useEffect(() => {
     if (appHydrated && !savedDelivery) {
       router.replace("/checkout");
     }
   }, [appHydrated, savedDelivery, router]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void getPaymentMethods().then((config) => {
+      if (!cancelled) setMethods(config);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const delivery = savedDelivery;
 
@@ -63,56 +96,95 @@ export default function CheckoutPaymentPage() {
   const coupon = useCheckoutCoupon(subtotal, entries[0]?.product.storeId ?? null);
   const totals = calculateTotals(entries, coupon.appliedCoupon);
 
+  const methodOptions = useMemo(
+    () =>
+      [
+        {
+          id: "cod" as const,
+          enabled: true,
+          title: "Cash on Delivery",
+          description: "Pay in cash when your order arrives at your door.",
+          badge: "Always available",
+          icon: Banknote,
+        },
+        {
+          id: "stripe" as const,
+          enabled: Boolean(methods?.stripe),
+          title: "Card (Stripe)",
+          description:
+            "Pay securely online with credit or debit card via Stripe Checkout.",
+          badge: methods?.stripe ? "Card / 3D Secure" : "Unavailable",
+          icon: CreditCard,
+        },
+      ] as const,
+    [methods],
+  );
+
+  const activeMethod: CheckoutPaymentMethod = methodOptions.some(
+    (option) => option.id === selectedMethod && option.enabled,
+  )
+    ? selectedMethod
+    : "cod";
+
   const handlePay = async () => {
     if (!delivery || entries.length === 0 || submitting) return;
     setFormError(null);
     setSubmitting(true);
 
     try {
-      // Load Stripe.js using NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY from .env.
-      const stripe = await getStripeJs();
-      if (!stripe) {
-        throw new Error(
-          "Stripe is not configured. Set NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY in .env.",
-        );
+      if (activeMethod === "stripe") {
+        // Load Stripe.js with NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY (best effort).
+        const stripe = await getStripeJs();
+        if (stripe) {
+          try {
+            await stripe.createRadarSession();
+          } catch {
+            // Radar is optional for test mode.
+          }
+        }
       }
 
-      // Best-effort Radar session for Stripe's client-side fraud signals.
-      try {
-        await stripe.createRadarSession();
-      } catch {
-        // Radar is optional for test mode.
-      }
-
-      const session = await startStripeCheckout({
+      const sessionResponse = await startCheckout({
         items: entries.map(({ product, quantity }) => ({
           productId: product.id,
           quantity,
         })),
         delivery,
+        paymentMethod: activeMethod,
+        provider: activeMethod,
         ...(coupon.appliedCoupon
           ? { couponCode: coupon.appliedCoupon.coupon.code }
           : {}),
       });
 
-      clearDeliveryInfo();
-      window.location.assign(session.url);
+      // Cart, delivery info and coupon are cleared on the confirmation screen
+      // once the order is placed. Never clear delivery before placement succeeds.
+      window.location.assign(sessionResponse.url || sessionResponse.paymentUrl || "");
     } catch (error) {
       const message = getErrorMessage(
         error,
-        "We could not start your Stripe payment. Please try again.",
+        activeMethod === "cod"
+          ? "We could not place your order. Please try again."
+          : "We could not start your online payment. Please try again.",
       );
       setFormError(message);
       toast({
         variant: "error",
-        title: "Payment could not start",
+        title: activeMethod === "cod" ? "Order could not be placed" : "Payment could not start",
         description: message,
       });
       setSubmitting(false);
     }
   };
 
-  if (!appHydrated || !hydrated || loading || !delivery) {
+  if (
+    sessionPending ||
+    !session?.user ||
+    !appHydrated ||
+    !hydrated ||
+    loading ||
+    !delivery
+  ) {
     return (
       <CheckoutLoadingCard
         label="Preparing secure checkout…"
@@ -120,6 +192,14 @@ export default function CheckoutPaymentPage() {
       />
     );
   }
+
+  const buttonLabel = submitting
+    ? activeMethod === "cod"
+      ? "Placing your order…"
+      : "Opening Stripe Checkout…"
+    : activeMethod === "cod"
+      ? `Place Order (Cash on Delivery) · $${totals.total.toFixed(2)}`
+      : `Pay $${totals.total.toFixed(2)} with Stripe`;
 
   return (
     <CheckoutBackdrop>
@@ -239,7 +319,7 @@ export default function CheckoutPaymentPage() {
                 </dl>
               </section>
 
-              {/* Stripe payment panel */}
+              {/* Payment method selector */}
               <section className="relative overflow-hidden rounded-[2rem] border border-border/70 bg-card p-5 shadow-xl shadow-emerald-950/5 sm:p-7">
                 <div
                   aria-hidden
@@ -255,28 +335,88 @@ export default function CheckoutPaymentPage() {
                         Step 2 of 2
                       </span>
                       <h2 className="text-lg font-extrabold tracking-tight text-brand-deep">
-                        Pay securely with Stripe
+                        Choose payment method
                       </h2>
                       <p className="text-xs text-muted-foreground">
-                        You&apos;ll be redirected to Stripe&apos;s hosted payment page.
+                        Cash on Delivery or card via Stripe Checkout.
                       </p>
                     </div>
                   </div>
 
-                  <div className="mt-5 flex items-center justify-between gap-3 rounded-2xl border border-border/70 bg-background/70 px-4 py-3.5">
-                    <div className="flex items-center gap-3">
-                      <span className="grid size-9 place-items-center rounded-xl bg-indigo-500/10 font-extrabold text-indigo-600">
-                        S
-                      </span>
-                      <div>
-                        <p className="text-xs font-extrabold text-brand-deep">
-                          Stripe Checkout
-                        </p>
-                        <p className="text-[11px] text-muted-foreground">
-                          Credit / debit card · 3D Secure
-                        </p>
-                      </div>
-                    </div>
+                  <div
+                    role="radiogroup"
+                    aria-label="Payment method"
+                    className="mt-5 space-y-3"
+                  >
+                    {methodOptions.map((option) => {
+                      const Icon = option.icon;
+                      const checked = activeMethod === option.id;
+                      return (
+                        <button
+                          key={option.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={checked}
+                          disabled={!option.enabled || submitting}
+                          onClick={() => {
+                            setFormError(null);
+                            setSelectedMethod(option.id);
+                          }}
+                          className={cn(
+                            "flex w-full items-center justify-between gap-4 rounded-2xl border px-4 py-3.5 text-left transition-all",
+                            checked
+                              ? "border-primary bg-primary/5 ring-2 ring-primary/20"
+                              : "border-border/70 bg-background/70 hover:border-primary/40",
+                            !option.enabled &&
+                              "cursor-not-allowed opacity-50 hover:border-border/70",
+                          )}
+                        >
+                          <div className="flex min-w-0 items-center gap-3">
+                            <span
+                              className={cn(
+                                "grid size-10 shrink-0 place-items-center rounded-xl",
+                                checked
+                                  ? "bg-brand-deep text-white"
+                                  : "bg-primary/10 text-primary",
+                              )}
+                            >
+                              <Icon className="size-5" />
+                            </span>
+                            <div className="min-w-0">
+                              <p className="text-xs font-extrabold text-brand-deep">
+                                {option.title}
+                              </p>
+                              <p className="text-[11px] text-muted-foreground">
+                                {option.description}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex shrink-0 flex-col items-end gap-1">
+                            <span
+                              className={cn(
+                                "grid size-5 place-items-center rounded-full border",
+                                checked
+                                  ? "border-primary bg-primary text-white"
+                                  : "border-border",
+                              )}
+                            >
+                              {checked && (
+                                <span className="size-1.5 rounded-full bg-white" />
+                              )}
+                            </span>
+                            <span className="text-[10px] font-semibold text-muted-foreground">
+                              {option.badge}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="mt-4 flex items-center justify-between rounded-2xl border border-border/60 bg-background/70 px-4 py-3 text-xs">
+                    <span className="font-semibold text-muted-foreground">
+                      Amount {activeMethod === "cod" ? "to pay on delivery" : "to pay now"}
+                    </span>
                     <span className="text-base font-extrabold text-brand-deep">
                       ${totals.total.toFixed(2)}
                     </span>
@@ -303,9 +443,7 @@ export default function CheckoutPaymentPage() {
                     ) : (
                       <Lock className="size-4" />
                     )}
-                    {submitting
-                      ? "Opening Stripe Checkout…"
-                      : `Pay $${totals.total.toFixed(2)} with Stripe`}
+                    {buttonLabel}
                   </button>
 
                   <div className="mt-4 flex items-center justify-between gap-3">
@@ -318,13 +456,13 @@ export default function CheckoutPaymentPage() {
                     </Link>
                     <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary">
                       <ShieldCheck className="size-3.5" />
-                      PCI DSS compliant
+                      Verified checkout
                     </span>
                   </div>
                 </div>
               </section>
 
-              <StripeTrustBadge />
+              <PaymentTrustBadge />
             </div>
 
             <div className="space-y-4 lg:sticky lg:top-6">
@@ -341,7 +479,7 @@ export default function CheckoutPaymentPage() {
                 showRemove={false}
               />
               <p className="flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground">
-                After payment succeeds, your cart is cleared automatically
+                Your cart is cleared once your order is placed successfully
                 <ArrowRight className="size-3" />
               </p>
             </div>

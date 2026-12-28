@@ -15,6 +15,7 @@ function CallbackContent({ outcome }: { outcome: CallbackOutcome }) {
       outcome={outcome}
       sessionId={params.get("session_id") ?? undefined}
       orderId={params.get("order") ?? undefined}
+      method={params.get("method") ?? undefined}
     />
   );
 }

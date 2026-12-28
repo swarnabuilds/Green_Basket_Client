@@ -1,5 +1,12 @@
 import type { DeliveryInfo, Order } from "@/lib/order-types";
 
+export type CheckoutPaymentMethod = "cod" | "stripe";
+
+export type PaymentMethodsConfig = {
+  cod: boolean;
+  stripe: boolean;
+};
+
 export type CheckoutCartItem = {
   productId: string;
   quantity: number;
@@ -11,15 +18,21 @@ export type CheckoutSessionInput = {
   items: CheckoutCartItem[];
   delivery: DeliveryInfo;
   couponCode?: string;
+  paymentMethod?: CheckoutPaymentMethod | string;
+  provider?: CheckoutPaymentMethod | string;
 };
 
 export type CheckoutSessionResponse = {
+  /** URL to navigate to (Stripe/SSL hosted page, or /checkout/success for COD). */
   url: string;
+  paymentUrl?: string;
   sessionId: string;
   orderId: string;
   orderNumber: string;
-  provider: "stripe";
-  publishableKey: string;
+  provider: string;
+  paymentMethod?: string;
+  publishableKey?: string;
+  transactionId?: string | null;
   order: Order;
 };
 
@@ -30,9 +43,11 @@ export type PaymentRecord = {
   /** Machine-readable status stored alongside the label. */
   status: "paid" | "failed" | "pending" | "refunded";
   time: string;
+  paidAt?: string | null;
+  paymentTimestamp?: string | null;
   amount: number;
   currency: string;
-  provider: "stripe";
+  provider: string;
   stripeSessionId: string | null;
   orderId: string;
   orderNumber: string;
@@ -42,9 +57,15 @@ export type PaymentResultResponse = {
   order: Order;
   payment: PaymentRecord;
   message: string;
+  outcome?: string;
+  transactionId?: string;
+  paymentStatus?: string;
+  paymentStatusLabel?: string;
+  paymentTimestamp?: string;
+  paidAt?: string | null;
 };
 
-/** Validates the required delivery address form fields. */
+/** Validates the required delivery address form fields (matches Express). */
 export function validateDeliveryInfo(
   value: unknown,
 ): { value: DeliveryInfo } | { error: string } {
@@ -61,10 +82,10 @@ export function validateDeliveryInfo(
   if (name.length < 2 || name.length > 80) {
     return { error: "Customer name must be between 2 and 80 characters." };
   }
-  if (contactNumber.length < 7 || contactNumber.length > 25) {
-    return { error: "Enter a valid contact number (7–25 characters)." };
+  if (contactNumber.length < 6 || contactNumber.length > 20) {
+    return { error: "Enter a valid contact number (6–20 characters)." };
   }
-  if (!/^[+\d()\s-]+$/.test(contactNumber)) {
+  if (!/^[0-9+\-\s()]+$/.test(contactNumber)) {
     return {
       error: "Contact number may only contain digits, spaces and + - ( ).",
     };

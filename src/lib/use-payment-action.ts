@@ -14,54 +14,82 @@ import type { Order } from "@/lib/order-types";
 
 export type PaymentAction = "complete" | "fail" | "cancel";
 
-type PaymentState =
-  | { status: "loading"; order: null; payment: null; error: null }
-  | { status: "done"; order: Order; payment: PaymentRecord; error: null }
-  | { status: "error"; order: null; payment: null; error: string };
+type ResolvedState =
+  | {
+      key: string;
+      status: "done";
+      order: Order;
+      payment: PaymentRecord;
+      error: null;
+    }
+  | { key: string; status: "error"; order: null; payment: null; error: string };
+
+type PaymentExtras = {
+  method?: string;
+};
 
 function runPaymentAction(
   action: PaymentAction,
   orderId: string,
   sessionId?: string,
+  extras?: PaymentExtras,
 ) {
   if (action === "complete") {
-    return confirmCheckoutPayment(sessionId || "", orderId || undefined);
+    return confirmCheckoutPayment({
+      ...(sessionId ? { sessionId } : {}),
+      ...(orderId ? { orderId } : {}),
+      ...(extras?.method ? { method: extras.method } : {}),
+    });
   }
-  if (action === "fail") return failCheckoutPayment(sessionId, orderId || undefined);
-  return cancelCheckoutPayment(sessionId, orderId || undefined);
+  const payload = {
+    ...(sessionId ? { sessionId } : {}),
+    ...(orderId ? { orderId } : {}),
+  };
+  if (action === "fail") return failCheckoutPayment(payload);
+  return cancelCheckoutPayment(payload);
 }
 
 /**
- * Verifies the Stripe payment result on the server (which persists transaction
+ * Verifies/loads the payment result from the server (which persists transaction
  * ID, Paid/Unpaid status and timestamp in MongoDB) and exposes `retry()`.
  *
- * The cart is cleared only after a successful, confirmed order placement.
+ * The cart is cleared only after a successfully placed/completed order (COD
+ * placement or verified gateway payment), never on failure or cancellation.
  */
 export function usePaymentAction(
   action: PaymentAction,
   orderId: string,
   sessionId?: string,
+  extras?: PaymentExtras,
 ) {
   const [attempt, setAttempt] = useState(0);
-  const [state, setState] = useState<PaymentState>({
-    status: "loading",
-    order: null,
-    payment: null,
-    error: null,
-  });
+  const [resolved, setResolved] = useState<ResolvedState | null>(null);
+
+  const cleanSessionId = sessionId?.trim() || "";
+  const cleanOrderId = orderId?.trim() || "";
+  const method = extras?.method || "";
+
+  const hasReference = cleanOrderId.length > 0 || cleanSessionId.length > 0;
+  const requestKey = `${action}:${cleanOrderId}:${cleanSessionId}:${method}:${attempt}`;
 
   useEffect(() => {
+    if (!hasReference) return;
     let cancelled = false;
 
-    runPaymentAction(action, orderId, sessionId)
+    runPaymentAction(action, cleanOrderId, cleanSessionId, { method })
       .then((result) => {
         if (cancelled) return;
-        if (action === "complete") {
+        if (
+          action === "complete" &&
+          result.order.status !== "cancelled" &&
+          result.order.paymentStatus !== "failed"
+        ) {
           clearCart();
           clearDeliveryInfo();
           clearCheckoutCoupon();
         }
-        setState({
+        setResolved({
+          key: requestKey,
           status: "done",
           order: result.order,
           payment: result.payment,
@@ -70,7 +98,8 @@ export function usePaymentAction(
       })
       .catch((error) => {
         if (cancelled) return;
-        setState({
+        setResolved({
+          key: requestKey,
           status: "error",
           order: null,
           payment: null,
@@ -84,12 +113,38 @@ export function usePaymentAction(
     return () => {
       cancelled = true;
     };
-  }, [action, orderId, sessionId, attempt]);
+  }, [
+    action,
+    cleanOrderId,
+    cleanSessionId,
+    method,
+    hasReference,
+    requestKey,
+  ]);
 
   const retry = useCallback(() => {
-    setState({ status: "loading", order: null, payment: null, error: null });
     setAttempt((value) => value + 1);
   }, []);
 
-  return { ...state, retry };
+  if (!hasReference) {
+    return {
+      status: "missing" as const,
+      order: null,
+      payment: null,
+      error: null,
+      retry,
+    };
+  }
+
+  if (!resolved || resolved.key !== requestKey) {
+    return {
+      status: "loading" as const,
+      order: null,
+      payment: null,
+      error: null,
+      retry,
+    };
+  }
+
+  return { ...resolved, retry };
 }

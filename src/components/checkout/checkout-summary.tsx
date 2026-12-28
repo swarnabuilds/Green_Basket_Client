@@ -302,7 +302,7 @@ export function CheckoutSummaryCard({
       <div className="mt-5 flex items-center gap-2 rounded-2xl border border-border/70 bg-background/70 px-3.5 py-3 text-[11px] font-semibold text-muted-foreground">
         <Lock className="size-3.5 shrink-0 text-primary" />
         <span>
-          Secured by <strong className="text-brand-deep">Stripe</strong> · {storeName}
+          Cash on Delivery or Card (Stripe) · <strong className="text-brand-deep">{storeName}</strong>
         </span>
       </div>
     </section>
@@ -333,7 +333,7 @@ export function EmptyCheckout() {
   );
 }
 
-export function StripeTrustBadge() {
+export function PaymentTrustBadge() {
   return (
     <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-muted-foreground">
       <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5">
@@ -342,7 +342,7 @@ export function StripeTrustBadge() {
       </span>
       <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5">
         <CreditCard className="size-3 text-primary" />
-        Stripe Checkout
+        COD · Stripe Checkout
       </span>
       <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5">
         <Truck className="size-3 text-primary" />
@@ -351,3 +351,5 @@ export function StripeTrustBadge() {
     </div>
   );
 }
+
+export const StripeTrustBadge = PaymentTrustBadge;

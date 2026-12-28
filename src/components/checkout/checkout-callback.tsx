@@ -48,12 +48,12 @@ const config: Record<
     eyebrow: "Payment successful",
     title: "Order placed & paid",
     description:
-      "Stripe has confirmed your payment. Your order is confirmed and your cart has been cleared.",
+      "Your payment is confirmed by our server. Your order is confirmed and your cart has been cleared.",
     loadingLabel: "Confirming your payment…",
-    loadingHint: "Verifying your Stripe session and saving your transaction details.",
+    loadingHint: "Verifying your order and saving your transaction details.",
     missingTitle: "Missing payment reference",
     missingDescription:
-      "The Stripe session id was missing from the return URL. Check My Orders for your latest order status.",
+      "The order or payment reference was missing from the return URL. Check My Orders for your latest order status.",
   },
   fail: {
     action: "fail",
@@ -62,7 +62,7 @@ const config: Record<
     eyebrow: "Payment failed",
     title: "We couldn't complete your payment",
     description:
-      "Your order was marked unpaid, cancelled and any reserved stock was restored. You can try again from checkout.",
+      "Your unpaid order was marked failed and cancelled, and any reserved stock was restored. You can try again from checkout.",
     loadingLabel: "Recording the failed payment…",
     loadingHint: "Updating your order and payment status in MongoDB.",
     missingTitle: "Missing order reference",
@@ -89,10 +89,12 @@ export function CheckoutCallback({
   outcome,
   sessionId,
   orderId,
+  method,
 }: {
   outcome: CallbackOutcome;
   sessionId?: string;
   orderId?: string;
+  method?: string;
 }) {
   const settings = config[outcome];
   const cleanSessionId = sessionId?.trim() || undefined;
@@ -101,6 +103,7 @@ export function CheckoutCallback({
     settings.action,
     cleanOrderId,
     cleanSessionId,
+    method ? { method } : undefined,
   );
 
   if (status === "loading") {
@@ -112,13 +115,36 @@ export function CheckoutCallback({
     );
   }
 
+  if (status === "missing") {
+    return (
+      <CheckoutResultCard
+        tone={settings.tone}
+        icon={CircleAlert}
+        eyebrow="Reference needed"
+        title={settings.missingTitle}
+        description={settings.missingDescription}
+        actions={
+          <>
+            <Link href="/dashboard" className={primaryButtonClass}>
+              My orders
+              <ArrowRight className="size-3.5" />
+            </Link>
+            <Link href="/shop" className={secondaryButtonClass}>
+              Continue shopping
+            </Link>
+          </>
+        }
+      />
+    );
+  }
+
   if (status === "error" || !order) {
     return (
       <CheckoutResultCard
         tone="error"
         icon={CircleAlert}
         eyebrow="Confirmation unavailable"
-        title={error ? "Could not update your payment" : settings.missingTitle}
+        title="Could not update your payment"
         description={error || settings.missingDescription}
         actions={
           <>
@@ -135,15 +161,55 @@ export function CheckoutCallback({
     );
   }
 
-  const isSuccess = outcome === "success" && order.paymentStatus === "paid";
+  const isPaid =
+    order.paymentStatus === "paid" || payment?.paymentStatus === "Paid";
+  const isCod =
+    method === "cod" ||
+    payment?.provider === "cod" ||
+    order.paymentProvider === "cod" ||
+    order.paymentMethod === "cash_on_delivery";
+  const isCancelled =
+    order.status === "cancelled" || order.paymentStatus === "failed";
+  const codPlaced = outcome === "success" && isCod && !isCancelled && !isPaid;
+  const isSuccess = outcome === "success" && (isPaid || codPlaced);
+
+  const cardTone = isSuccess ? "success" : outcome === "success" ? "warning" : settings.tone;
+  const cardIcon = isSuccess ? CheckCircle2 : outcome === "success" ? Clock : settings.icon;
+  const cardEyebrow = isSuccess
+    ? codPlaced
+      ? "Order placed"
+      : "Payment successful"
+    : outcome === "success"
+      ? "Payment pending"
+      : settings.eyebrow;
+  const cardTitle = isSuccess
+    ? codPlaced
+      ? "Order placed — Cash on Delivery"
+      : settings.title
+    : outcome === "success"
+      ? "Your order is awaiting payment"
+      : settings.title;
+  const cardDescription = isSuccess
+    ? codPlaced
+      ? "Thank you! Your order has been placed. Please keep the exact cash ready and pay when your delivery arrives."
+      : isCod
+        ? "Your Cash on Delivery order is confirmed."
+        : "Your payment has been verified and stored securely. Your order is confirmed and your cart has been cleared."
+    : outcome === "success"
+      ? "We could not confirm a completed payment yet. Please check My Orders or try again — you have not been marked paid."
+      : settings.description;
+
+  const paymentStatusLabel = isPaid
+    ? "Paid"
+    : payment?.paymentStatus || "Unpaid";
 
   return (
     <CheckoutResultCard
-      tone={isSuccess ? "success" : settings.tone}
-      icon={settings.icon}
-      eyebrow={settings.eyebrow}
-      title={settings.title}
-      description={settings.description}
+      tone={cardTone}
+      icon={cardIcon}
+      eyebrow={cardEyebrow}
+      title={cardTitle}
+      description={cardDescription}
       footer={
         <span className="inline-flex items-center gap-1.5">
           <ShieldCheck className="size-3.5 text-primary" />
@@ -163,7 +229,7 @@ export function CheckoutCallback({
           </>
         ) : (
           <>
-            <Link href="/checkout/payment" className={primaryButtonClass}>
+            <Link href="/checkout" className={primaryButtonClass}>
               <RotateCcw className="size-3.5" />
               Try payment again
             </Link>
@@ -181,6 +247,15 @@ export function CheckoutCallback({
         <div className="flex justify-center">
           <CheckoutSteps current={3} />
         </div>
+
+        {codPlaced && (
+          <div className="rounded-2xl border border-emerald-200/70 bg-emerald-50/80 p-4 text-xs font-semibold text-emerald-900 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-emerald-100">
+            Order number <span className="font-extrabold">{order.orderNumber}</span> is
+            placed with Cash on Delivery. Your payment status stays{" "}
+            <strong>Unpaid</strong> until delivery and is marked <strong>Paid</strong>{" "}
+            once delivered.
+          </div>
+        )}
 
         <div
           className={cn(
@@ -202,7 +277,7 @@ export function CheckoutCallback({
             </div>
           </div>
           <div className="flex items-start gap-2">
-            {isSuccess ? (
+            {isPaid ? (
               <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-emerald-600" />
             ) : (
               <Clock className="mt-0.5 size-3.5 shrink-0 text-amber-600" />
@@ -212,9 +287,7 @@ export function CheckoutCallback({
                 Payment status
               </p>
               <p className="mt-0.5 font-extrabold text-brand-deep">
-                {isSuccess
-                  ? "Paid"
-                  : payment?.paymentStatus ?? (order.paymentStatus === "paid" ? "Paid" : "Unpaid")}
+                {paymentStatusLabel}
               </p>
             </div>
           </div>
@@ -225,7 +298,13 @@ export function CheckoutCallback({
                 Time
               </p>
               <p className="mt-0.5 font-bold text-brand-deep">
-                {formatDateTime(payment?.time ?? order.paidAt ?? order.createdAt)}
+                {formatDateTime(
+                  payment?.paidAt ||
+                    (isPaid ? payment?.time : null) ||
+                    order.paidAt ||
+                    payment?.time ||
+                    order.createdAt,
+                )}
               </p>
             </div>
           </div>

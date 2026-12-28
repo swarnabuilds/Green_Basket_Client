@@ -50,9 +50,9 @@ export function DeliveryAddressForm({
     if (trimmedName.length < 2) next.name = "Enter the customer's full name.";
     else if (trimmedName.length > 80) next.name = "Name must be 80 characters or fewer.";
 
-    if (trimmedContact.length < 7)
-      next.contactNumber = "Enter a valid contact number.";
-    else if (!/^[+\d()\s-]+$/.test(trimmedContact))
+    if (trimmedContact.length < 6 || trimmedContact.length > 20)
+      next.contactNumber = "Enter a valid contact number (6–20 characters).";
+    else if (!/^[0-9+\-\s()]+$/.test(trimmedContact))
       next.contactNumber = "Use digits, spaces and + - ( ) only.";
 
     if (trimmedAddress.length < 10)
@@ -143,7 +143,7 @@ export function DeliveryAddressForm({
               type="tel"
               autoComplete="tel"
               required
-              maxLength={25}
+              maxLength={20}
               value={contactNumber}
               onChange={(event) => {
                 setContactNumber(event.target.value);
@@ -227,7 +227,7 @@ export function DeliveryAddressForm({
       </button>
 
       <p className="mt-3 text-center text-[11px] text-muted-foreground">
-        Your details are used only for this delivery and passed securely to Stripe.
+        Your details are used only to deliver your order and are passed securely to your selected payment provider.
       </p>
     </form>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CreditCard, ShieldCheck } from "lucide-react";
@@ -14,7 +14,7 @@ import {
   CheckoutSteps,
   CheckoutSummaryCard,
   EmptyCheckout,
-  StripeTrustBadge,
+  PaymentTrustBadge,
   calculateTotals,
 } from "@/components/checkout/checkout-summary";
 import {
@@ -25,13 +25,21 @@ import {
 import type { DeliveryInfo } from "@/lib/order-types";
 import { useCheckoutCoupon } from "@/lib/use-checkout-coupon";
 import { useCartProducts } from "@/lib/use-cart-products";
+import { authClient } from "@/lib/auth-client";
 
 export default function CheckoutPage() {
   const router = useRouter();
+  const { data: session, isPending: sessionPending } = authClient.useSession();
   const { entries, loading, error: cartError, hydrated } = useCartProducts();
   const initialDelivery = useSavedDelivery();
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!sessionPending && !session?.user) {
+      router.replace(`/login?next=${encodeURIComponent("/checkout")}`);
+    }
+  }, [sessionPending, session?.user, router]);
 
   const subtotal = useMemo(
     () =>
@@ -58,11 +66,11 @@ export default function CheckoutPage() {
     router.push("/checkout/payment");
   };
 
-  if (!hydrated || loading) {
+  if (sessionPending || !session?.user || !hydrated || loading) {
     return (
       <CheckoutLoadingCard
         label="Preparing checkout…"
-        hint="Loading your basket and delivery details."
+        hint="Loading your basket, session and delivery details."
       />
     );
   }
@@ -129,22 +137,22 @@ export default function CheckoutPage() {
                 onSubmit={handleDeliverySubmit}
               />
 
-              <div className="flex flex-col gap-3 rounded-[1.75rem] border border-border/70 bg-card/80 p-5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-3 rounded-[2rem] border border-border/70 bg-card/80 p-5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-3">
                   <span className="grid size-10 place-items-center rounded-2xl bg-primary/10 text-primary">
                     <ShieldCheck className="size-5" />
                   </span>
                   <div>
                     <p className="text-xs font-extrabold text-brand-deep">
-                      Secure payment with Stripe
+                      Cash on Delivery or Card (Stripe)
                     </p>
                     <p className="text-[11px] text-muted-foreground">
-                      After your address is saved, you&apos;ll review and pay on the
-                      next step.
+                      Choose your payment method on the next step. You never pay
+                      online for Cash on Delivery.
                     </p>
                   </div>
                 </div>
-                <StripeTrustBadge />
+                <PaymentTrustBadge />
               </div>
             </div>
 
@@ -162,7 +170,7 @@ export default function CheckoutPage() {
               />
               <div className="flex items-center justify-center gap-2 text-[11px] font-semibold text-muted-foreground">
                 <CreditCard className="size-3.5 text-primary" />
-                Card payments processed by Stripe
+                Cash on Delivery · Stripe
               </div>
             </div>
           </div>

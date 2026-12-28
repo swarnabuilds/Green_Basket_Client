@@ -4,6 +4,7 @@ import { loadStripe, type Stripe } from "@stripe/stripe-js";
 import type {
   CheckoutSessionInput,
   CheckoutSessionResponse,
+  PaymentMethodsConfig,
   PaymentResultResponse,
 } from "@/lib/checkout-types";
 
@@ -27,37 +28,64 @@ export async function postCheckoutJson<T>(path: string, json: unknown): Promise<
   });
 
   const data = (await response.json().catch(() => null)) as
-    | (T & { message?: string })
+    | (T & { message?: string; error?: string })
     | null;
 
   if (!response.ok) {
-    throw new Error(data?.message || "The checkout request failed. Please try again.");
+    throw new Error(
+      data?.message ||
+        data?.error ||
+        "The checkout request failed. Please try again.",
+    );
   }
 
   return data as T;
 }
 
-export function startStripeCheckout(input: CheckoutSessionInput) {
+/** Creates the order and payment on Express via the Next BFF proxy. */
+export function startCheckout(input: CheckoutSessionInput) {
   return postCheckoutJson<CheckoutSessionResponse>("/api/checkout/session", input);
 }
 
-export function confirmCheckoutPayment(sessionId: string, orderId?: string) {
-  return postCheckoutJson<PaymentResultResponse>("/api/checkout/confirm", {
-    sessionId,
-    orderId,
-  });
+/** @deprecated Use startCheckout — kept for backwards compatibility. */
+export function startStripeCheckout(input: CheckoutSessionInput) {
+  return startCheckout(input);
 }
 
-export function failCheckoutPayment(sessionId?: string, orderId?: string) {
-  return postCheckoutJson<PaymentResultResponse>("/api/checkout/fail", {
-    sessionId,
-    orderId,
-  });
+export function confirmCheckoutPayment(input: {
+  sessionId?: string;
+  orderId?: string;
+  method?: string;
+}) {
+  return postCheckoutJson<PaymentResultResponse>("/api/checkout/confirm", input);
 }
 
-export function cancelCheckoutPayment(sessionId?: string, orderId?: string) {
-  return postCheckoutJson<PaymentResultResponse>("/api/checkout/cancel", {
-    sessionId,
-    orderId,
-  });
+export function failCheckoutPayment(input: {
+  sessionId?: string;
+  orderId?: string;
+}) {
+  return postCheckoutJson<PaymentResultResponse>("/api/checkout/fail", input);
+}
+
+export function cancelCheckoutPayment(input: {
+  sessionId?: string;
+  orderId?: string;
+}) {
+  return postCheckoutJson<PaymentResultResponse>("/api/checkout/cancel", input);
+}
+
+export async function getPaymentMethods(): Promise<PaymentMethodsConfig> {
+  try {
+    const response = await fetch("/api/payments/methods", { cache: "no-store" });
+    const data = (await response.json().catch(() => null)) as
+      | Partial<PaymentMethodsConfig>
+      | null;
+    if (!response.ok || !data) throw new Error("Unavailable");
+    return {
+      cod: true,
+      stripe: Boolean(data.stripe),
+    };
+  } catch {
+    return { cod: true, stripe: false };
+  }
 }
