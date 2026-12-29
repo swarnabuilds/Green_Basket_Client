@@ -318,6 +318,7 @@ function ProductDetailContent({
   onRefresh: () => void;
 }) {
   const { toast } = useToast();
+  const router = useRouter();
   const cartCount = useCartCount();
   const reduce = useReducedMotion();
   const saved = useIsWishlisted(product.id);
@@ -472,7 +473,18 @@ function ProductDetailContent({
   const handleAddToCart = () => {
     if (outOfStock) return;
 
-    addToCart(product.id, safeQuantity);
+    if (!addToCart(product.id, safeQuantity)) {
+      toast({
+        variant: "info",
+        title: "Sign in to add items",
+        description: "Sign in to keep your cart saved to your account.",
+      });
+      router.push(
+        `/login?next=${encodeURIComponent(`/product/${product.id}`)}`,
+      );
+      return;
+    }
+
     setAdded(true);
     setBurst((value) => value + 1);
     toast({
@@ -483,6 +495,29 @@ function ProductDetailContent({
 
     if (timerRef.current) window.clearTimeout(timerRef.current);
     timerRef.current = window.setTimeout(() => setAdded(false), 1800);
+  };
+
+  const handleToggleWishlist = () => {
+    const next = toggleWishlist(product.id);
+    if (next === null) {
+      toast({
+        variant: "info",
+        title: "Sign in to save items",
+        description: "Sign in to keep a wishlist saved to your account.",
+      });
+      router.push(
+        `/login?next=${encodeURIComponent(`/product/${product.id}`)}`,
+      );
+      return;
+    }
+
+    toast({
+      variant: next ? "success" : "info",
+      title: next ? "Saved to wishlist" : "Removed from wishlist",
+      description: next
+        ? `${product.name} was saved to your wishlist.`
+        : `${product.name} was removed from your wishlist.`,
+    });
   };
 
   const lineTotal = payablePrice * safeQuantity;
@@ -637,16 +672,7 @@ function ProductDetailContent({
               )}
               <button
                 type="button"
-                onClick={() => {
-                  const next = toggleWishlist(product.id);
-                  toast({
-                    variant: next ? "success" : "info",
-                    title: next ? "Saved to wishlist" : "Removed from wishlist",
-                    description: next
-                      ? `${product.name} was saved to your wishlist.`
-                      : `${product.name} was removed from your wishlist.`,
-                  });
-                }}
+                onClick={handleToggleWishlist}
                 aria-pressed={saved}
                 aria-label={saved ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`}
                 className={cn(

@@ -33,6 +33,22 @@ export async function POST(request: Request) {
 
   const sessionId = typeof body.sessionId === "string" ? body.sessionId.trim() : "";
   const orderId = typeof body.orderId === "string" ? body.orderId.trim() : "";
+  const method = typeof body.method === "string" ? body.method.trim().toLowerCase() : "";
+
+  if (method === "bkash" && orderId) {
+    const result = await callBackend(
+      `/api/customer/orders/${encodeURIComponent(orderId)}/payment/complete`,
+      {
+        method: "POST",
+        headers: authResult.headers,
+        body: {
+          ...(sessionId ? { sessionId } : {}),
+          provider: "bkash",
+        },
+      },
+    );
+    return backendJson(result, "We could not confirm this bKash payment right now.");
+  }
 
   if (sessionId.startsWith("cs_")) {
     if (orderId) {

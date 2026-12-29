@@ -25,12 +25,9 @@ export async function POST(request: Request) {
       signal: AbortSignal.timeout(25_000),
     });
     const data = await upstream.json().catch(() => ({ received: upstream.ok }));
-    const status =
-      upstream.status === 504
-        ? 502
-        : upstream.status === 400 && !process.env.STRIPE_WEBHOOK_SECRET
-          ? 200
-          : upstream.status;
+    // Never surface 504 to Stripe; let Express's verification status otherwise
+    // pass through so invalid signatures and unconfigured secrets are visible.
+    const status = upstream.status === 504 ? 502 : upstream.status;
     return NextResponse.json(data, { status });
   } catch {
     return NextResponse.json(

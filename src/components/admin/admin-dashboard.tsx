@@ -215,6 +215,7 @@ function formatDateTime(value?: string | null) {
 function formatMethod(method: string) {
   const labels: Record<string, string> = {
     card: "Card",
+    bkash: "bKash",
     mobile_banking: "Mobile banking",
     cash_on_delivery: "Cash on delivery",
   };
@@ -538,7 +539,7 @@ export function AdminDashboard({
   const [managersLoading, setManagersLoading] = useState(false);
   const [managersError, setManagersError] = useState<string | null>(null);
   const [managerQuery, setManagerQuery] = useState("");
-  const [updatingManagerId, setUpdatingManagerId] = useState<string | null>(null);
+  const [updatingManagerIds, setUpdatingManagerIds] = useState<string[]>([]);
 
   // Transactions
   const [txFilter, setTxFilter] = useState<"all" | PaymentStatus>("all");
@@ -698,8 +699,24 @@ export function AdminDashboard({
     overviewLoading || managersLoading || txLoading || profileLoading;
 
   const handleToggleManager = async (manager: AdminManager) => {
+    if (updatingManagerIds.includes(manager.id)) return;
     const nextActive = !manager.active;
-    setUpdatingManagerId(manager.id);
+    setUpdatingManagerIds((current) => [...current, manager.id]);
+    // Apply the new access state immediately; roll back just this manager on error.
+    setManagersData((current) => {
+      if (!current) return current;
+      const managers = current.managers.map((item) =>
+        item.id === manager.id ? { ...item, active: nextActive } : item,
+      );
+      return {
+        managers,
+        summary: {
+          total: managers.length,
+          active: managers.filter((item) => item.active).length,
+          inactive: managers.filter((item) => !item.active).length,
+        },
+      };
+    });
     try {
       const response = await setManagerActive(manager.id, nextActive);
       const updated = response.manager;
@@ -729,6 +746,20 @@ export function AdminDashboard({
 
       void loadOverview({ silent: true });
     } catch (error) {
+      setManagersData((current) => {
+        if (!current) return current;
+        const managers = current.managers.map((item) =>
+          item.id === manager.id ? { ...item, active: manager.active } : item,
+        );
+        return {
+          managers,
+          summary: {
+            total: managers.length,
+            active: managers.filter((item) => item.active).length,
+            inactive: managers.filter((item) => !item.active).length,
+          },
+        };
+      });
       toast({
         variant: "error",
         title: "Could not update manager",
@@ -738,7 +769,9 @@ export function AdminDashboard({
         ),
       });
     } finally {
-      setUpdatingManagerId(null);
+      setUpdatingManagerIds((current) =>
+        current.filter((id) => id !== manager.id),
+      );
     }
   };
 
@@ -1581,7 +1614,7 @@ export function AdminDashboard({
                 ) : (
                   <div className="grid gap-4 md:grid-cols-2">
                     {filteredManagers.map((manager) => {
-                        const updating = updatingManagerId === manager.id;
+                        const updating = updatingManagerIds.includes(manager.id);
                         const isActive = manager.active;
                         return (
                           <article

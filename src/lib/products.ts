@@ -25,6 +25,8 @@ export type Category = {
   emoji: string;
   tint: string;
   description: string;
+  tagline: string;
+  image: string;
 };
 
 export const categories: Category[] = [
@@ -33,36 +35,54 @@ export const categories: Category[] = [
     emoji: "🥬",
     tint: "from-lime-100 to-emerald-100",
     description: "Crisp, seasonal and picked at peak ripeness.",
+    tagline: "Farm fresh",
+    image:
+      "https://images.unsplash.com/photo-1488459716781-31db52582fe9?auto=format&fit=crop&w=1400&q=80",
   },
   {
     name: "Dairy & Eggs",
     emoji: "🥛",
     tint: "from-sky-100 to-blue-100",
     description: "Creamy classics from pasture-raised farms.",
+    tagline: "Creamery",
+    image:
+      "https://images.unsplash.com/photo-1550583724-b2692b85b150?auto=format&fit=crop&w=1000&q=80",
   },
   {
     name: "Bakery",
     emoji: "🥐",
     tint: "from-amber-100 to-orange-100",
     description: "Warm loaves and flaky pastries baked daily.",
+    tagline: "Freshly baked",
+    image:
+      "https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=1000&q=80",
   },
   {
     name: "Beverages",
     emoji: "☕",
     tint: "from-rose-100 to-pink-100",
     description: "Small-batch coffee, teas and cold-pressed juices.",
+    tagline: "Small batch",
+    image:
+      "https://images.unsplash.com/photo-1517701550927-30cf4ba1dba5?auto=format&fit=crop&w=1000&q=80",
   },
   {
     name: "Pantry",
     emoji: "🍯",
     tint: "from-yellow-100 to-amber-100",
     description: "Honest staples that make every meal shine.",
+    tagline: "Everyday staples",
+    image:
+      "https://images.unsplash.com/photo-1587049352851-8d4e89133924?auto=format&fit=crop&w=1000&q=80",
   },
   {
     name: "Meat & Seafood",
     emoji: "🐟",
     tint: "from-teal-100 to-cyan-100",
     description: "Responsibly sourced cuts, fresh to your door.",
+    tagline: "Ocean & farm",
+    image:
+      "https://images.unsplash.com/photo-1603048297172-c92544798d5a?auto=format&fit=crop&w=1400&q=80",
   },
 ];
 

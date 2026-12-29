@@ -50,7 +50,7 @@ export default function CartPage() {
         </header>
 
         <section className="mt-8">
-          <CartPanel showCheckout checkoutHref="/checkout" />
+          <CartPanel showCheckout />
         </section>
       </div>
     </div>

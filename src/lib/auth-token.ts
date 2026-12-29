@@ -7,11 +7,17 @@ const CACHE_TTL_MS = 45_000;
 let cachedToken: string | null = null;
 let cachedAt = 0;
 let inflight: Promise<string | null> | null = null;
+let generation = 0;
 
-/** Clears the cached Bearer token (called on sign-out or 401 responses). */
+/**
+ * Clears the cached Bearer token (called on sign-out or when the signed-in
+ * account changes) so a request for User B can never reuse User A's session.
+ */
 export function clearAuthTokenCache() {
+  generation += 1;
   cachedToken = null;
   cachedAt = 0;
+  inflight = null;
 }
 
 /**
@@ -28,19 +34,25 @@ export async function getAuthToken(): Promise<string | null> {
 
   if (inflight) return inflight;
 
-  inflight = (async () => {
+  const requestGeneration = generation;
+  const request = (async () => {
     try {
       const { data } = await authClient.getSession();
       const token = data?.session?.token;
-      cachedToken = typeof token === "string" && token.length > 0 ? token : null;
+      const nextToken =
+        typeof token === "string" && token.length > 0 ? token : null;
+      // Ignore a response that resolved after the cache was cleared.
+      if (requestGeneration !== generation) return null;
+      cachedToken = nextToken;
       cachedAt = Date.now();
       return cachedToken;
     } catch {
       return null;
     } finally {
-      inflight = null;
+      if (requestGeneration === generation) inflight = null;
     }
   })();
 
-  return inflight;
+  inflight = request;
+  return request;
 }

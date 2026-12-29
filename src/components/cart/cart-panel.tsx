@@ -1,9 +1,12 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowRight,
+  Loader2,
+  LogIn,
   Minus,
   Plus,
   ShieldCheck,
@@ -13,6 +16,7 @@ import {
   TriangleAlert,
   Truck,
 } from "lucide-react";
+import { CartPaymentDialog } from "@/components/cart/cart-payment-dialog";
 import { useToast } from "@/components/toast-provider";
 import {
   EmptyState,
@@ -20,10 +24,17 @@ import {
   ProductThumb,
   formatPrice,
 } from "@/components/dashboard/shared";
+import { getErrorMessage } from "@/lib/api-client";
+import { authClient } from "@/lib/auth-client";
+import { resolveCheckoutUrl, startCheckout } from "@/lib/checkout-client";
+import { saveDeliveryInfo, useSavedDelivery } from "@/lib/checkout-delivery";
+import type { DeliveryInfo } from "@/lib/order-types";
 import {
   removeFromCart,
   updateQuantity,
   useCartCount,
+  useCartStatus,
+  usePendingCartIds,
 } from "@/lib/cart-store";
 import { useCartProducts } from "@/lib/use-cart-products";
 
@@ -33,7 +44,6 @@ const LOW_STOCK_THRESHOLD = 5;
 
 type CartPanelProps = {
   showCheckout?: boolean;
-  checkoutHref?: string;
   continueHref?: string;
 };
 
@@ -95,17 +105,57 @@ function CartSkeleton() {
  */
 export function CartPanel({
   showCheckout = true,
-  checkoutHref = "/checkout",
   continueHref = "/shop",
 }: CartPanelProps) {
   const { toast } = useToast();
+  const { data: session, isPending: sessionPending } = authClient.useSession();
+  const cartStatus = useCartStatus();
+  const savedDelivery = useSavedDelivery();
   const { entries, missing, loading, error, hydrated, refetch } =
     useCartProducts();
   const totalItems = useCartCount();
+  const pendingIds = usePendingCartIds();
+  const [deliveryDialogOpen, setDeliveryDialogOpen] = useState(false);
+  const [paying, setPaying] = useState(false);
+  const [payError, setPayError] = useState<string | null>(null);
 
-  if (!hydrated || loading) return <CartSkeleton />;
+  // Re-enable the button if the browser restores this page from bfcache
+  // after returning from Stripe's cancellation/failure page.
+  useEffect(() => {
+    const handlePageShow = () => setPaying(false);
+    window.addEventListener("pageshow", handlePageShow);
+    return () => window.removeEventListener("pageshow", handlePageShow);
+  }, []);
 
-  if (error) {
+  const syncingSignedInCart =
+    Boolean(session?.user) &&
+    (cartStatus === "idle" || cartStatus === "loading");
+
+  if (sessionPending || !hydrated || loading || syncingSignedInCart) {
+    return <CartSkeleton />;
+  }
+
+  if (!session?.user) {
+    return (
+      <EmptyState
+        icon={LogIn}
+        eyebrow="Sign in required"
+        title="Sign in to see your basket"
+        description="Your cart is saved securely to your GreenBasket account. Sign in to view items, change quantities and pay with Stripe."
+        action={
+          <Link
+            href="/login?next=%2Fcart"
+            className="inline-flex h-11 items-center gap-2 rounded-full bg-brand-deep px-6 text-sm font-bold text-white transition-colors hover:bg-primary"
+          >
+            Sign in to continue
+            <ArrowRight className="size-4" />
+          </Link>
+        }
+      />
+    );
+  }
+
+  if (error && entries.length === 0 && missing.length === 0) {
     return (
       <ErrorState
         eyebrow="Basket sync failed"
@@ -153,11 +203,15 @@ export function CartPanel({
     (entry) =>
       entry.product.stock <= 0 || entry.quantity > entry.product.stock,
   );
+  const hasPendingItems = entries.some((entry) =>
+    pendingIds.includes(entry.product.id),
+  );
   const canCheckout =
     entries.length > 0 &&
     missing.length === 0 &&
     !multiStore &&
     !stockIssues &&
+    !hasPendingItems &&
     totalItems > 0;
   const remainingForFreeDelivery = Math.max(
     0,
@@ -169,6 +223,7 @@ export function CartPanel({
   );
 
   const handleRemove = (productId: string, name: string) => {
+    if (pendingIds.includes(productId)) return;
     removeFromCart(productId);
     toast({
       variant: "info",
@@ -178,7 +233,11 @@ export function CartPanel({
   };
 
   const handleRemoveMissing = () => {
-    for (const line of missing) removeFromCart(line.productId);
+    for (const line of missing) {
+      if (!pendingIds.includes(line.productId)) {
+        removeFromCart(line.productId);
+      }
+    }
     toast({
       variant: "info",
       title: "Unavailable items removed",
@@ -186,10 +245,77 @@ export function CartPanel({
     });
   };
 
+  const startStripePayment = async (delivery: DeliveryInfo) => {
+    if (entries.length === 0 || paying) return;
+    setPayError(null);
+    setPaying(true);
+
+    try {
+      // Express creates the order + Stripe Checkout Session; the browser is
+      // sent straight to Stripe's official hosted payment page.
+      const response = await startCheckout({
+        items: entries.map(({ product, quantity }) => ({
+          productId: product.id,
+          quantity,
+        })),
+        delivery,
+        paymentMethod: "stripe",
+        provider: "stripe",
+      });
+      const stripeUrl = resolveCheckoutUrl(response, "stripe");
+      window.location.assign(stripeUrl);
+    } catch (err) {
+      const message = getErrorMessage(
+        err,
+        "We could not start Stripe payment. Please try again.",
+      );
+      setPayError(message);
+      toast({
+        variant: "error",
+        title: "Payment could not start",
+        description: message,
+      });
+      setPaying(false);
+    }
+  };
+
+  const handlePaymentClick = () => {
+    if (paying || !canCheckout) return;
+    setPayError(null);
+    if (!savedDelivery) {
+      setDeliveryDialogOpen(true);
+      return;
+    }
+    void startStripePayment(savedDelivery);
+  };
+
+  const handleDeliveryConfirm = (delivery: DeliveryInfo) => {
+    saveDeliveryInfo(delivery);
+    void startStripePayment(delivery);
+  };
+
   return (
     <div className="grid gap-6 lg:grid-cols-[1.55fr_1fr] lg:items-start">
       {/* Left: items */}
       <div className="space-y-4">
+        {error && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200/70 bg-rose-50/70 px-4 py-3 text-xs font-semibold text-rose-700"
+          >
+            <span className="flex items-start gap-2">
+              <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+              {error}
+            </span>
+            <button
+              type="button"
+              onClick={refetch}
+              className="rounded-full bg-white px-3.5 py-1.5 text-[11px] font-bold text-rose-700 shadow-sm transition-colors hover:bg-rose-100"
+            >
+              Retry
+            </button>
+          </div>
+        )}
         <AnimatePresence initial={false}>
           {missing.length > 0 && (
             <motion.div
@@ -259,6 +385,7 @@ export function CartPanel({
                 const outOfStock = stock <= 0;
                 const overStock = !outOfStock && quantity > stock;
                 const maxQuantity = outOfStock ? 0 : Math.min(99, stock);
+                const isPending = pendingIds.includes(product.id);
 
                 return (
                   <motion.li
@@ -278,6 +405,7 @@ export function CartPanel({
                       damping: 28,
                       delay: Math.min(index, 5) * 0.04,
                     }}
+                    aria-busy={isPending}
                     className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-5"
                   >
                     <ProductThumb
@@ -349,10 +477,10 @@ export function CartPanel({
                             onClick={() =>
                               updateQuantity(product.id, quantity - 1)
                             }
-                            disabled={quantity <= 1}
+                            disabled={quantity <= 1 || isPending}
                             aria-label={`Decrease quantity of ${product.name}`}
-                            whileHover={{ scale: 1.08 }}
-                            whileTap={{ scale: 0.88 }}
+                            whileHover={isPending ? undefined : { scale: 1.08 }}
+                            whileTap={isPending ? undefined : { scale: 0.88 }}
                             transition={{ type: "spring", stiffness: 520, damping: 20 }}
                             className="grid size-8 place-items-center rounded-full text-foreground transition-colors hover:bg-secondary disabled:pointer-events-none disabled:opacity-40"
                           >
@@ -363,20 +491,32 @@ export function CartPanel({
                             className="flex w-9 justify-center overflow-hidden"
                           >
                             <AnimatePresence mode="popLayout" initial={false}>
-                              <motion.span
-                                key={quantity}
-                                initial={{ y: 16, opacity: 0, scale: 0.7 }}
-                                animate={{ y: 0, opacity: 1, scale: 1 }}
-                                exit={{ y: -16, opacity: 0, scale: 0.7 }}
-                                transition={{
-                                  type: "spring",
-                                  stiffness: 480,
-                                  damping: 24,
-                                }}
-                                className="inline-block text-sm font-extrabold tabular-nums text-brand-deep"
-                              >
-                                {quantity}
-                              </motion.span>
+                              {isPending ? (
+                                <motion.span
+                                  key="pending"
+                                  initial={{ opacity: 0, scale: 0.7 }}
+                                  animate={{ opacity: 1, scale: 1 }}
+                                  exit={{ opacity: 0, scale: 0.7 }}
+                                  className="inline-flex items-center justify-center"
+                                >
+                                  <Loader2 className="size-3.5 animate-spin text-primary" />
+                                </motion.span>
+                              ) : (
+                                <motion.span
+                                  key={quantity}
+                                  initial={{ y: 16, opacity: 0, scale: 0.7 }}
+                                  animate={{ y: 0, opacity: 1, scale: 1 }}
+                                  exit={{ y: -16, opacity: 0, scale: 0.7 }}
+                                  transition={{
+                                    type: "spring",
+                                    stiffness: 480,
+                                    damping: 24,
+                                  }}
+                                  className="inline-block text-sm font-extrabold tabular-nums text-brand-deep"
+                                >
+                                  {quantity}
+                                </motion.span>
+                              )}
                             </AnimatePresence>
                           </span>
                           <motion.button
@@ -384,10 +524,12 @@ export function CartPanel({
                             onClick={() =>
                               updateQuantity(product.id, quantity + 1)
                             }
-                            disabled={outOfStock || quantity >= maxQuantity}
+                            disabled={
+                              isPending || outOfStock || quantity >= maxQuantity
+                            }
                             aria-label={`Increase quantity of ${product.name}`}
-                            whileHover={{ scale: 1.08 }}
-                            whileTap={{ scale: 0.88 }}
+                            whileHover={isPending ? undefined : { scale: 1.08 }}
+                            whileTap={isPending ? undefined : { scale: 0.88 }}
                             transition={{ type: "spring", stiffness: 520, damping: 20 }}
                             className="grid size-8 place-items-center rounded-full text-foreground transition-colors hover:bg-secondary disabled:pointer-events-none disabled:opacity-40"
                           >
@@ -398,12 +540,17 @@ export function CartPanel({
                         <motion.button
                           type="button"
                           onClick={() => handleRemove(product.id, product.name)}
-                          whileHover={{ scale: 1.04 }}
-                          whileTap={{ scale: 0.94 }}
+                          disabled={isPending}
+                          whileHover={isPending ? undefined : { scale: 1.04 }}
+                          whileTap={isPending ? undefined : { scale: 0.94 }}
                           transition={{ type: "spring", stiffness: 480, damping: 22 }}
-                          className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-bold text-rose-600 transition-colors hover:bg-rose-500/10"
+                          className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-bold text-rose-600 transition-colors hover:bg-rose-500/10 disabled:cursor-wait disabled:opacity-60"
                         >
-                          <Trash2 className="size-3.5" />
+                          {isPending ? (
+                            <Loader2 className="size-3.5 animate-spin" />
+                          ) : (
+                            <Trash2 className="size-3.5" />
+                          )}
                           Remove
                         </motion.button>
                       </div>
@@ -555,21 +702,47 @@ export function CartPanel({
             )}
           </AnimatePresence>
 
+          <AnimatePresence initial={false}>
+            {payError && !deliveryDialogOpen && (
+              <motion.p
+                role="alert"
+                initial={{ opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                className="mt-4 flex items-start gap-2 rounded-2xl border border-rose-200/70 bg-rose-50/70 px-3.5 py-3 text-[11px] font-semibold leading-relaxed text-rose-700"
+              >
+                <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+                {payError}
+              </motion.p>
+            )}
+          </AnimatePresence>
+
           <div className="mt-5 space-y-2.5">
             {showCheckout &&
               (canCheckout ? (
                 <motion.div
-                  whileHover={{ y: -2, scale: 1.01 }}
-                  whileTap={{ scale: 0.985 }}
+                  whileHover={paying ? undefined : { y: -2, scale: 1.01 }}
+                  whileTap={paying ? undefined : { scale: 0.985 }}
                   transition={{ type: "spring", stiffness: 420, damping: 24 }}
                 >
-                  <Link
-                    href={checkoutHref}
-                    className="group inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-brand-deep px-5 text-sm font-extrabold text-white shadow-lg shadow-emerald-950/15 transition-colors hover:bg-primary"
+                  <button
+                    type="button"
+                    onClick={handlePaymentClick}
+                    disabled={paying}
+                    className="group inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-brand-deep px-5 text-sm font-extrabold text-white shadow-lg shadow-emerald-950/15 transition-colors hover:bg-primary disabled:cursor-wait disabled:opacity-80"
                   >
-                    Proceed to Checkout
-                    <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
-                  </Link>
+                    {paying ? (
+                      <>
+                        <Loader2 className="size-4 animate-spin" />
+                        Opening Stripe Checkout…
+                      </>
+                    ) : (
+                      <>
+                        Proceed to Payment
+                        <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+                      </>
+                    )}
+                  </button>
                 </motion.div>
               ) : (
                 <button
@@ -577,7 +750,7 @@ export function CartPanel({
                   disabled
                   className="inline-flex h-12 w-full cursor-not-allowed items-center justify-center gap-2 rounded-full bg-brand-deep/40 px-5 text-sm font-extrabold text-white"
                 >
-                  Proceed to Checkout
+                  Proceed to Payment
                   <ArrowRight className="size-4" />
                 </button>
               ))}
@@ -598,7 +771,7 @@ export function CartPanel({
           <div className="mt-5 space-y-2 border-t border-border/70 pt-4 text-[11px] font-medium text-muted-foreground">
             <p className="flex items-center gap-2">
               <ShieldCheck className="size-4 text-primary" />
-              Secure checkout with encrypted payment
+              Secure payment on Stripe&apos;s official checkout page
             </p>
             <p className="flex items-center gap-2">
               <Truck className="size-4 text-primary" />
@@ -607,6 +780,19 @@ export function CartPanel({
           </div>
         </div>
       </aside>
+
+      <CartPaymentDialog
+        open={deliveryDialogOpen}
+        onClose={() => {
+          setDeliveryDialogOpen(false);
+          setPayError(null);
+        }}
+        initialDelivery={savedDelivery}
+        submitting={paying}
+        error={payError}
+        total={total}
+        onConfirm={handleDeliveryConfirm}
+      />
     </div>
   );
 }

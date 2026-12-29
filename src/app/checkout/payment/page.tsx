@@ -13,6 +13,7 @@ import {
   MapPin,
   Phone,
   ShieldCheck,
+  Smartphone,
   TriangleAlert,
   UserRound,
 } from "lucide-react";
@@ -32,7 +33,7 @@ import { getErrorMessage } from "@/lib/api-client";
 import { useSavedDelivery } from "@/lib/checkout-delivery";
 import {
   getPaymentMethods,
-  getStripeJs,
+  resolveCheckoutUrl,
   startCheckout,
 } from "@/lib/checkout-client";
 import type {
@@ -41,7 +42,7 @@ import type {
 } from "@/lib/checkout-types";
 import { useCheckoutCoupon } from "@/lib/use-checkout-coupon";
 import { useCartProducts } from "@/lib/use-cart-products";
-import { useHydrated } from "@/lib/cart-store";
+import { useCartStatus, useHydrated } from "@/lib/cart-store";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 
@@ -50,6 +51,7 @@ export default function CheckoutPaymentPage() {
   const { toast } = useToast();
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const { entries, loading, error: cartError, hydrated } = useCartProducts();
+  const cartStatus = useCartStatus();
   const appHydrated = useHydrated();
   const savedDelivery = useSavedDelivery();
   const [submitting, setSubmitting] = useState(false);
@@ -112,9 +114,28 @@ export default function CheckoutPaymentPage() {
           enabled: Boolean(methods?.stripe),
           title: "Card (Stripe)",
           description:
-            "Pay securely online with credit or debit card via Stripe Checkout.",
-          badge: methods?.stripe ? "Card / 3D Secure" : "Unavailable",
+            "Continue to Stripe's official secure checkout page (checkout.stripe.com) to pay by credit or debit card.",
+          badge:
+            methods === null
+              ? "Checking availability…"
+              : methods.stripe
+                ? "Card / 3D Secure"
+                : "Unavailable",
           icon: CreditCard,
+        },
+        {
+          id: "bkash" as const,
+          enabled: Boolean(methods?.bkash),
+          title: "bKash",
+          description:
+            "Pay securely with bKash on bKash's official checkout page.",
+          badge:
+            methods === null
+              ? "Checking availability…"
+              : methods.bkash
+                ? "Mobile wallet"
+                : "Unavailable",
+          icon: Smartphone,
         },
       ] as const,
     [methods],
@@ -132,18 +153,8 @@ export default function CheckoutPaymentPage() {
     setSubmitting(true);
 
     try {
-      if (activeMethod === "stripe") {
-        // Load Stripe.js with NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY (best effort).
-        const stripe = await getStripeJs();
-        if (stripe) {
-          try {
-            await stripe.createRadarSession();
-          } catch {
-            // Radar is optional for test mode.
-          }
-        }
-      }
-
+      // Express creates the real Stripe Checkout Session (hosted, PCI-compliant
+      // card entry) and returns its URL. The browser never handles card data.
       const sessionResponse = await startCheckout({
         items: entries.map(({ product, quantity }) => ({
           productId: product.id,
@@ -159,7 +170,8 @@ export default function CheckoutPaymentPage() {
 
       // Cart, delivery info and coupon are cleared on the confirmation screen
       // once the order is placed. Never clear delivery before placement succeeds.
-      window.location.assign(sessionResponse.url || sessionResponse.paymentUrl || "");
+      const checkoutUrl = resolveCheckoutUrl(sessionResponse, activeMethod);
+      window.location.assign(checkoutUrl);
     } catch (error) {
       const message = getErrorMessage(
         error,
@@ -183,6 +195,8 @@ export default function CheckoutPaymentPage() {
     !appHydrated ||
     !hydrated ||
     loading ||
+    cartStatus === "idle" ||
+    cartStatus === "loading" ||
     !delivery
   ) {
     return (
@@ -196,10 +210,14 @@ export default function CheckoutPaymentPage() {
   const buttonLabel = submitting
     ? activeMethod === "cod"
       ? "Placing your order…"
-      : "Opening Stripe Checkout…"
+      : activeMethod === "bkash"
+        ? "Opening bKash Checkout…"
+        : "Opening Stripe Checkout…"
     : activeMethod === "cod"
       ? `Place Order (Cash on Delivery) · $${totals.total.toFixed(2)}`
-      : `Pay $${totals.total.toFixed(2)} with Stripe`;
+      : activeMethod === "bkash"
+        ? `Pay $${totals.total.toFixed(2)} with bKash`
+        : `Pay $${totals.total.toFixed(2)} with Stripe`;
 
   return (
     <CheckoutBackdrop>
@@ -338,7 +356,7 @@ export default function CheckoutPaymentPage() {
                         Choose payment method
                       </h2>
                       <p className="text-xs text-muted-foreground">
-                        Cash on Delivery or card via Stripe Checkout.
+                        Cash on Delivery, card via Stripe Checkout, or bKash.
                       </p>
                     </div>
                   </div>
@@ -445,6 +463,24 @@ export default function CheckoutPaymentPage() {
                     )}
                     {buttonLabel}
                   </button>
+
+                  {activeMethod === "stripe" && (
+                    <p className="mt-3 flex items-start gap-2 rounded-xl border border-emerald-200/70 bg-emerald-50/70 px-3.5 py-2.5 text-[11px] font-semibold leading-relaxed text-emerald-900 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-emerald-100">
+                      <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" />
+                      You will be redirected to Stripe&apos;s official payment
+                      page at checkout.stripe.com to enter your card details.
+                      GreenBasket never sees or stores your card number.
+                    </p>
+                  )}
+
+                  {activeMethod === "bkash" && (
+                    <p className="mt-3 flex items-start gap-2 rounded-xl border border-emerald-200/70 bg-emerald-50/70 px-3.5 py-2.5 text-[11px] font-semibold leading-relaxed text-emerald-900 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-emerald-100">
+                      <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" />
+                      You will be redirected to bKash&apos;s official payment
+                      page to complete your payment securely. GreenBasket never
+                      sees or stores your bKash PIN.
+                    </p>
+                  )}
 
                   <div className="mt-4 flex items-center justify-between gap-3">
                     <Link

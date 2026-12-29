@@ -7,12 +7,15 @@ export const dynamic = "force-dynamic";
 /** Returns which payment gateways are currently configured on Express. */
 export async function GET() {
   const result = await callBackend("/api/payments/methods", { timeoutMs: 10_000 });
-  const data = result.data as { cod?: boolean; stripe?: boolean } | null;
+  const data = result.data as
+    | { cod?: boolean; stripe?: boolean; bkash?: boolean }
+    | null;
 
   if (result.status >= 200 && result.status < 300 && data) {
     return NextResponse.json({
       cod: true,
       stripe: Boolean(data.stripe),
+      bkash: Boolean(data.bkash),
     });
   }
 
@@ -20,5 +23,6 @@ export async function GET() {
   return NextResponse.json({
     cod: true,
     stripe: false,
+    bkash: false,
   });
 }

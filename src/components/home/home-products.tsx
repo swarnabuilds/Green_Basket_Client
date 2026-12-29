@@ -23,6 +23,8 @@ import { cn } from "@/lib/utils";
 
 const EMPTY_PRODUCTS: ApiProduct[] = [];
 const LOW_STOCK_LIMIT = 5;
+/** Only steep markdowns are featured on the home page. */
+const MIN_OFFER_DISCOUNT_PERCENT = 40;
 
 type DiscountInfo = {
   active: boolean;
@@ -85,7 +87,13 @@ export function HomeProductSections() {
   const offers = useMemo(
     () =>
       products
-        .filter((product) => getDiscountInfo(product).active)
+        .filter((product) => {
+          const discount = getDiscountInfo(product);
+          return (
+            discount.active &&
+            discount.percent >= MIN_OFFER_DISCOUNT_PERCENT
+          );
+        })
         .sort(
           (a, b) =>
             getDiscountInfo(b).percent - getDiscountInfo(a).percent,
@@ -277,8 +285,9 @@ function SpecialOffersSection({
               <span className="text-lime-200">peak savings.</span>
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-white/70 sm:text-base">
-              Real markdowns on fresh groceries from local stores — while stock
-              lasts. Grab them before the shelf is empty.
+              Only our steepest markdowns — 40% off or more — on fresh
+              groceries from local stores while stock lasts. Grab them before
+              the shelf is empty.
             </p>
           </div>
 
@@ -327,8 +336,8 @@ function SpecialOffersSection({
             className="mt-10"
             emoji="🏷️"
             eyebrow="Special offers"
-            title="No active offers right now"
-            description="Fresh deals drop every morning. In the meantime, everything in the shop is ready for your basket."
+            title="No 40%+ deals right now"
+            description="We only feature markdowns of 40% or more here. Fresh steep deals drop every morning — in the meantime, everything in the shop is ready for your basket."
             action={
               <Link
                 href="/shop"

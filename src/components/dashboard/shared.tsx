@@ -1,7 +1,11 @@
 "use client";
 
+/* eslint-disable @next/next/no-img-element -- Dashboard hero photography is
+   streamed directly from the image CDN. */
+
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowUpRight,
   CircleAlert,
@@ -780,6 +784,24 @@ export function EmptyState({
 /*  Dashboard layout pieces                                                   */
 /* -------------------------------------------------------------------------- */
 
+/** Builds a sized, auto-formatted Unsplash URL for a given photo id. */
+function heroPhoto(id: string, width: number) {
+  return `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${width}&q=80`;
+}
+
+const DEFAULT_DASHBOARD_HERO_IMAGE = heroPhoto(
+  "1542838132-92c53300491e",
+  1800,
+);
+const DASHBOARD_HERO_DETAIL_ONE = heroPhoto(
+  "1592924357228-91a4daadcfea",
+  520,
+);
+const DASHBOARD_HERO_DETAIL_TWO = heroPhoto(
+  "1587049352851-8d4e89133924",
+  420,
+);
+
 export function DashboardHero({
   eyebrow,
   icon: Icon,
@@ -791,7 +813,7 @@ export function DashboardHero({
   roleLabel,
   storeName,
   actions,
-  gradient = "from-teal-800 via-emerald-700 to-lime-600",
+  image = DEFAULT_DASHBOARD_HERO_IMAGE,
 }: {
   eyebrow: string;
   icon: LucideIcon;
@@ -803,47 +825,46 @@ export function DashboardHero({
   roleLabel: string;
   storeName?: string;
   actions?: ReactNode;
-  gradient?: string;
+  image?: string;
 }) {
   return (
-    <section
-      className={cn(
-        "relative overflow-hidden rounded-[2.25rem] bg-gradient-to-br p-6 text-white shadow-2xl shadow-emerald-950/20 sm:p-8 lg:p-10",
-        gradient,
-      )}
-    >
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -right-16 -top-20 size-80 rounded-full bg-white/15 blur-3xl"
-      />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -bottom-24 left-1/4 size-80 rounded-full bg-lime-300/20 blur-3xl"
-      />
-      <div
-        aria-hidden
-        className="bg-dot-pattern pointer-events-none absolute inset-0 opacity-30"
-      />
+    <section className="relative overflow-hidden rounded-[2.5rem] border border-white/10 bg-[#031a12] text-white shadow-[0_35px_90px_-40px_rgba(4,40,26,0.75)]">
+      {/* Full-bleed photography */}
+      <div aria-hidden className="pointer-events-none absolute inset-0">
+        <img
+          src={image}
+          alt=""
+          loading="eager"
+          decoding="async"
+          className="absolute inset-0 size-full object-cover opacity-55"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#031a12] via-[#031a12]/90 to-[#031a12]/45" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#031a12]/95 via-transparent to-[#031a12]/35" />
+        <div className="bg-dot-pattern absolute inset-0 opacity-30" />
+        <div className="absolute -left-16 -top-20 size-80 rounded-full bg-lime-400/20 blur-3xl" />
+        <div className="absolute -bottom-24 right-1/4 size-80 rounded-full bg-emerald-300/20 blur-3xl" />
+        <div className="absolute right-[-6rem] top-[-8rem] size-80 rounded-full bg-lime-300/15 blur-3xl" />
+      </div>
 
-      <div className="relative flex flex-col justify-between gap-8 lg:flex-row lg:items-end">
+      <div className="relative grid gap-8 p-6 sm:p-8 lg:grid-cols-[1.2fr_0.8fr] lg:items-end lg:gap-10 lg:p-10">
         <div className="min-w-0">
-          <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-bold backdrop-blur">
+          <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-lime-100 backdrop-blur-md">
             <Icon className="size-3.5" />
             {eyebrow}
           </span>
-          <h1 className="mt-5 text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-[2.6rem]">
+          <h1 className="mt-5 text-3xl font-extrabold leading-[1.06] tracking-tight sm:text-4xl lg:text-[2.75rem]">
             {title}
           </h1>
           <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/75 sm:text-base">
             {description}
           </p>
 
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            <span className="inline-flex max-w-full items-center gap-2 rounded-full bg-white/10 py-1.5 pl-1.5 pr-3.5 text-xs font-semibold backdrop-blur">
+          <div className="mt-6 flex flex-wrap items-center gap-2.5">
+            <span className="inline-flex max-w-full items-center gap-2 rounded-full border border-white/15 bg-white/10 py-1.5 pl-1.5 pr-3.5 text-xs font-semibold backdrop-blur-md">
               <Avatar
                 name={userName || "GreenBasket user"}
                 image={userImage}
-                className="size-7 rounded-full text-[10px] ring-2 ring-white/20"
+                className="size-7 rounded-full text-[10px] ring-2 ring-white/25"
               />
               <span className="truncate">
                 {userName}
@@ -855,22 +876,58 @@ export function DashboardHero({
                 ) : null}
               </span>
             </span>
-            <span className="rounded-full bg-white/10 px-3.5 py-2 text-xs font-bold backdrop-blur">
+            <span className="rounded-full border border-white/15 bg-white/10 px-3.5 py-2 text-xs font-bold backdrop-blur-md">
               {roleLabel}
             </span>
             {storeName && (
-              <span className="max-w-full truncate rounded-full bg-white/10 px-3.5 py-2 text-xs font-bold backdrop-blur">
+              <span className="max-w-full truncate rounded-full border border-lime-300/25 bg-lime-300/10 px-3.5 py-2 text-xs font-bold text-lime-100 backdrop-blur-md">
                 {storeName}
               </span>
             )}
           </div>
         </div>
 
-        {actions && (
-          <div className="flex shrink-0 flex-wrap items-center gap-3">
-            {actions}
+        <div className="flex flex-col items-start gap-5 lg:items-end">
+          {/* Floating photo collage */}
+          <div
+            aria-hidden
+            className="pointer-events-none relative hidden h-44 w-full max-w-[320px] lg:block"
+          >
+            <div className="absolute right-0 top-0 h-40 w-56 -rotate-2 overflow-hidden rounded-[1.6rem] border-2 border-white/25 bg-white/10 p-1.5 shadow-2xl shadow-black/40 backdrop-blur-md transition-transform duration-500 hover:rotate-0">
+              <img
+                src={image}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                className="size-full rounded-[1.25rem] object-cover"
+              />
+            </div>
+            <div className="absolute bottom-0 left-4 h-24 w-28 rotate-[-7deg] overflow-hidden rounded-2xl border-4 border-white bg-white shadow-2xl shadow-black/45 transition-transform duration-500 hover:rotate-0">
+              <img
+                src={DASHBOARD_HERO_DETAIL_ONE}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                className="size-full rounded-xl object-cover"
+              />
+            </div>
+            <div className="absolute bottom-6 left-28 size-16 rotate-[8deg] overflow-hidden rounded-full border-[3px] border-white bg-white shadow-2xl shadow-black/45 transition-transform duration-500 hover:rotate-0">
+              <img
+                src={DASHBOARD_HERO_DETAIL_TWO}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                className="size-full object-cover"
+              />
+            </div>
           </div>
-        )}
+
+          {actions && (
+            <div className="flex shrink-0 flex-wrap items-center gap-3">
+              {actions}
+            </div>
+          )}
+        </div>
       </div>
     </section>
   );
@@ -977,20 +1034,29 @@ export function Modal({
   }, [open, onClose]);
 
   return (
-    <>
+    <AnimatePresence>
       {open && (
-        <div
+        <motion.div
+          key="modal-backdrop"
           role="dialog"
           aria-modal="true"
           aria-label={title}
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) onClose();
           }}
-          className="animate-fade-in fixed inset-0 z-[90] flex items-end justify-center bg-slate-950/45 p-3 backdrop-blur-sm sm:items-center sm:p-6"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18, ease: "easeOut" }}
+          className="fixed inset-0 z-[90] flex items-end justify-center bg-slate-950/45 p-3 backdrop-blur-sm sm:items-center sm:p-6"
         >
-          <div
+          <motion.div
+            initial={{ opacity: 0, y: 24, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.97 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             className={cn(
-              "animate-modal-in relative max-h-[92vh] w-full overflow-y-auto rounded-3xl border border-border/70 bg-card p-5 shadow-2xl shadow-emerald-950/25 sm:p-6",
+              "relative max-h-[92vh] w-full overflow-y-auto rounded-3xl border border-border/70 bg-card p-5 shadow-2xl shadow-emerald-950/25 sm:p-6",
               maxWidth,
             )}
           >
@@ -1015,9 +1081,9 @@ export function Modal({
               </button>
             </div>
             {children}
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
-    </>
+    </AnimatePresence>
   );
 }

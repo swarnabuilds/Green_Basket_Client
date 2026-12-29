@@ -1,7 +1,6 @@
 import Link from "next/link";
 import {
   ArrowRight,
-  ArrowUpRight,
   BadgeDollarSign,
   Check,
   Leaf,
@@ -12,7 +11,6 @@ import {
 import { AnimatedLink } from "@/components/animated-link";
 import { HeroSlider } from "@/components/hero-slider";
 import { HomeProductSections } from "@/components/home/home-products";
-import { Floating } from "@/components/motion-ui";
 import { Reveal } from "@/components/reveal";
 import { categories } from "@/lib/products";
 import { cn } from "@/lib/utils";
@@ -137,63 +135,101 @@ export default function Home() {
         id="categories"
         className="relative mx-auto max-w-7xl overflow-hidden px-4 py-16 sm:px-6 sm:py-20 lg:px-8 lg:py-24"
       >
-        <Floating
-          className="pointer-events-none absolute right-6 top-12 hidden text-4xl drop-shadow-sm lg:block"
-          y={14}
-          rotate={8}
-          duration={5.2}
-        >
-          🥦
-        </Floating>
-        <Floating
-          className="pointer-events-none absolute bottom-14 left-4 hidden text-3xl drop-shadow-sm xl:block"
-          y={-10}
-          rotate={-7}
-          duration={6.2}
-          delay={0.6}
-        >
-          🍋
-        </Floating>
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -right-24 top-10 -z-10 size-80 rounded-full bg-lime-300/25 blur-3xl"
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -left-24 bottom-10 -z-10 size-80 rounded-full bg-amber-200/35 blur-3xl"
+        />
 
         <Reveal className="mx-auto max-w-2xl text-center">
-          <span className="text-xs font-bold uppercase tracking-[0.2em] text-primary">
+          <span className="inline-flex items-center gap-2 rounded-full border border-primary/15 bg-primary/5 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-primary">
+            <span className="size-1.5 rounded-full bg-primary" />
             Explore the aisles
           </span>
-          <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-brand-deep sm:text-4xl">
-            Everything fresh, sorted for you
+          <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-brand-deep sm:text-4xl lg:text-[2.65rem]">
+            Everything fresh,{" "}
+            <span className="text-gradient font-serif italic">
+              sorted for you
+            </span>
           </h2>
-          <p className="mt-4 text-base leading-relaxed text-muted-foreground">
+          <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-muted-foreground">
             From crisp greens to warm sourdough, discover curated collections
             stocked fresh every single morning.
           </p>
         </Reveal>
 
-        <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {categories.map((category, index) => (
-            <Reveal key={category.name} delay={index * 0.06} className="h-full">
-              <Link
-                href="/shop"
-                className="group flex h-full items-center gap-4 rounded-3xl border border-border/70 bg-card p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-xl hover:shadow-emerald-950/10"
+        <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:auto-rows-[232px] lg:grid-cols-4">
+          {categories.map((category, index) => {
+            const isWide =
+              index === 0 || index === categories.length - 1;
+            return (
+              <Reveal
+                key={category.name}
+                delay={index * 0.06}
+                className={cn("h-full", isWide && "sm:col-span-2")}
               >
-                <span
-                  className={`grid size-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br ${category.tint} text-3xl transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-3`}
+                <Link
+                  href="/shop"
+                  className="group relative flex h-full min-h-[230px] flex-col justify-between overflow-hidden rounded-[2rem] border border-white/30 bg-[#052318] p-5 shadow-[0_24px_60px_-34px_rgba(6,60,40,0.55)] transition-all duration-500 hover:-translate-y-1.5 hover:shadow-[0_34px_80px_-34px_rgba(6,60,40,0.65)] sm:min-h-[260px] sm:p-6 lg:min-h-0"
                 >
-                  {category.emoji}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <h3 className="text-base font-bold text-brand-deep">
-                    {category.name}
-                  </h3>
-                  <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-                    {category.description}
-                  </p>
-                </div>
-                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary text-primary transition-all group-hover:bg-primary group-hover:text-white">
-                  <ArrowUpRight className="size-4" />
-                </span>
-              </Link>
-            </Reveal>
-          ))}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={category.image}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    className="absolute inset-0 size-full object-cover transition-transform duration-[1100ms] ease-out group-hover:scale-110"
+                  />
+                  <div
+                    aria-hidden
+                    className="absolute inset-0 bg-gradient-to-t from-[#031a12]/95 via-[#031a12]/45 to-[#031a12]/10 transition-all duration-500 group-hover:via-[#031a12]/35"
+                  />
+                  <div
+                    aria-hidden
+                    className="absolute inset-0 bg-[radial-gradient(circle_at_85%_12%,rgba(190,242,100,0.28),transparent_46%)] opacity-0 transition-opacity duration-500 group-hover:opacity-100"
+                  />
+
+                  <div className="relative flex items-start justify-between gap-3">
+                    <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-white/90 backdrop-blur-md">
+                      <span className="size-1.5 rounded-full bg-lime-300" />
+                      {category.tagline}
+                    </span>
+                    <span className="font-mono text-xs font-bold text-white/45">
+                      0{index + 1}
+                    </span>
+                  </div>
+
+                  <div className="relative">
+                    <h3
+                      className={cn(
+                        "font-extrabold tracking-tight text-white",
+                        isWide ? "text-2xl sm:text-[1.75rem]" : "text-xl",
+                      )}
+                    >
+                      {category.name}
+                    </h3>
+                    <p
+                      className={cn(
+                        "mt-1.5 text-xs leading-relaxed text-white/70 sm:text-sm",
+                        isWide ? "max-w-md" : "max-w-[16rem]",
+                      )}
+                    >
+                      {category.description}
+                    </p>
+                    <div className="mt-4 inline-flex items-center gap-2.5 text-xs font-extrabold text-lime-200">
+                      Explore aisle
+                      <span className="grid size-7 place-items-center rounded-full bg-white text-xs text-[#0b2f21] shadow-lg transition-all duration-300 group-hover:translate-x-1 group-hover:bg-brand-lime">
+                        →
+                      </span>
+                    </div>
+                  </div>
+                </Link>
+              </Reveal>
+            );
+          })}
         </div>
       </section>
 

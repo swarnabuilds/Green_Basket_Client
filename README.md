@@ -1,6 +1,6 @@
 # GreenBasket — Smart Grocery Marketplace & Delivery (Client)
 
-GreenBasket is a full-stack grocery e-commerce marketplace connecting customers with local stores. Customers browse fresh groceries, get personalized help from a Gemini-powered AI grocery assistant, and pay with **Cash on Delivery** or **Stripe Checkout**. Store Managers manage their own store's products and orders, and Admins oversee the entire platform.
+GreenBasket is a full-stack grocery e-commerce marketplace connecting customers with local stores. Customers browse fresh groceries, get personalized help from a Gemini-powered AI grocery assistant, and pay with **Cash on Delivery**, **Stripe Checkout**, or **bKash**. Store Managers manage their own store's products and orders, and Admins oversee the entire platform.
 
 ## Submission Information
 
@@ -29,7 +29,7 @@ Use these accounts on the **Login** page (`/login`). All three roles are pre-see
 ### Customer (sample shopper)
 - **Email:** `customer@greenbasket.com`
 - **Password:** `Customer@123`
-- **Dashboard:** Overview (order stats, Recharts spending & status charts), My Cart (+/− quantity, remove, totals), Checkout (delivery form, coupon, COD or Stripe), My Orders (cancel eligible orders), Profile & password change.
+- **Dashboard:** Overview (order stats, Recharts spending & status charts), My Cart (+/− quantity, remove, totals), Checkout (delivery form, coupon, COD, Stripe or bKash), My Orders (cancel eligible orders), Profile & password change.
 
 > Personal test accounts (`madhab@gmail.com` admin, `swarna@gmail.com` seller) also remain in the database.
 
@@ -69,9 +69,9 @@ Use these accounts on the **Login** page (`/login`). All three roles are pre-see
 ### Dashboards (all API-backed, MongoDB aggregation stats, Recharts charts, mobile-friendly tabs)
 - **Admin:** 8 overview stats (`totalCustomers`, `totalStoreManagers`, `totalStores`, `totalProducts`, `totalOrders`, `pendingOrders`, `deliveredOrders`, `totalRevenue`), Recharts revenue trend, managers list with activate/deactivate, transactions with payment status filter, coupons management, profile update + password change.
 - **Store Manager:** 8 store-scoped overview stats, Recharts sales trend, bestsellers & low-stock alerts, **My Store** CRUD (strictly own store; `storeId` spoofing rejected server-side), **Add Products** with ImgBB upload, category, store name, name, description, price, unit, discounted price, stock and success toast, **Manage Orders** with statuses (`pending`, `confirmed`, `processing`, `ready_for_delivery`, `out_for_delivery`, `delivered`, `cancelled`), profile update + password change.
-- **Customer:** Overview (total/pending/completed/cancelled + recent orders + Recharts charts), **My Cart** (image, name, store, price, qty +/− recalculation, remove, totals, Proceed to Checkout), **Checkout** (delivery name/contact/address validated before checkout, **Cash on Delivery** or **Stripe**), **My Orders** (order number, store name, date, total, payment status, order status, cancel), profile update + password change.
+- **Customer:** Overview (total/pending/completed/cancelled + recent orders + Recharts charts), **My Cart** (image, name, store, price, qty +/− recalculation, remove, totals, Proceed to Checkout), **Checkout** (delivery name/contact/address validated before checkout, **Cash on Delivery**, **Stripe** or **bKash**), **My Orders** (order number, store name, date, total, payment status, order status, cancel), profile update + password change.
 
-### Payments (Cash on Delivery & Stripe only)
+### Payments (Cash on Delivery, Stripe & bKash)
 - **Cash on Delivery (COD):**
   - Order placed immediately as `Unpaid` with transaction ID and timestamp recorded in MongoDB.
   - Redirects to `/checkout/success?order=<id>&method=cod` and shows the order confirmation with `Unpaid` payment status.
@@ -81,6 +81,10 @@ Use these accounts on the **Login** page (`/login`). All three roles are pre-see
   - Express creates a real Stripe Checkout Session (`success_url` → `/checkout/success`, `cancel_url` → `/checkout/cancel`).
   - Payment is marked **Paid** only after Express retrieves the session from Stripe and verifies `payment_status === "paid"` (or via verified Stripe webhook `checkout.session.completed`).
   - `/success`, `/fail`, `/cancel` callbacks (and `/checkout/success`, `/checkout/fail`, `/checkout/cancel`) handle outcomes and clear cart only on non-cancelled, non-failed orders.
+- **bKash Tokenized Checkout:**
+  - The payment step includes a bKash option when Express reports bKash as configured (`GET /api/payments/methods`).
+  - Express creates a BDT order and redirects the browser to bKash's hosted checkout page. bKash returns to the public Next callback `/api/payments/bkash/callback`, which asks Express to verify the `paymentID` server-to-server via bKash execute/query.
+  - Only bKash `Completed` status with matching order amount/currency settles **Paid**; failed/cancelled payments restore stock. The callback `status`/`signature` is never trusted on its own.
 - Single settlement authority in Express; Next.js `/api/checkout/*` routes are session-authenticated BFF proxies only.
 
 ### AI Grocery Assistant
@@ -144,7 +148,8 @@ Use these accounts on the **Login** page (`/login`). All three roles are pre-see
 - Browser API calls send both `credentials: "include"` (session cookie) and `Authorization: Bearer <session token>` (`src/lib/auth-token.ts`), so cross-site hosting (Vercel → Render) works even when third-party cookies are restricted.
 - **Production deployment (Vercel):**
   - Set all `.env` variables in Vercel Project Settings (`BETTER_AUTH_URL` and `NEXT_PUBLIC_APP_URL` to `https://<your-vercel-domain>`, `NEXT_PUBLIC_API_URL` to your Render backend URL).
-  - On the backend host set `CLIENT_ORIGIN=https://<your-vercel-domain>`, `SERVER_URL=https://<your-render-domain>`, `BETTER_AUTH_SECRET` (same value), `STRIPE_SECRET_KEY`, `IMGBB_API_KEY`, `GEMINI_API_KEY`, `MONGO_URI`.
+  - On the backend host set `CLIENT_ORIGIN=https://<your-vercel-domain>`, `SERVER_URL=https://<your-render-domain>`, `BETTER_AUTH_SECRET` (same value), `STRIPE_SECRET_KEY`, `BKASH_MODE`/`BKASH_ENVIRONMENT`, `BKASH_APP_KEY`, `BKASH_APP_SECRET`, `BKASH_USERNAME`, `BKASH_PASSWORD`, `IMGBB_API_KEY`, `GEMINI_API_KEY`, `MONGO_URI`.
   - Add `https://<your-vercel-domain>/api/auth/callback/google` to Google Cloud Console OAuth redirect URIs.
   - Stripe webhook endpoint (optional but recommended): `https://<your-render-domain>/api/payments/webhook/stripe` with `STRIPE_WEBHOOK_SECRET` set on Express.
+  - bKash callback URL is `${CLIENT_ORIGIN}/api/payments/bkash/callback` (no query params), served by the Next BFF route and verified server-to-server by Express.
   - Custom 404 (`not-found.tsx`), error (`error.tsx`, `global-error.tsx`) and loading (`loading.tsx`) screens are included for clean route reloads and navigation back to safety.

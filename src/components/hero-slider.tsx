@@ -1,5 +1,9 @@
 "use client";
 
+/* eslint-disable @next/next/no-img-element -- Hero artwork is served directly
+   from the image CDN so the photographic backdrop and tiles stream without
+   extra optimizer hops. */
+
 import { useEffect, useState } from "react";
 import {
   AnimatePresence,
@@ -7,33 +11,41 @@ import {
   useReducedMotion,
   type Variants,
 } from "motion/react";
-import {
-  ArrowRight,
-  ChevronLeft,
-  ChevronRight,
-  Leaf,
-  Star,
-  Truck,
-} from "lucide-react";
 import { AnimatedLink } from "@/components/animated-link";
 import { Floating, TiltPanel } from "@/components/motion-ui";
 import { cn } from "@/lib/utils";
 
 const SLIDE_DURATION = 6500;
 
+/** Builds a sized, auto-formatted Unsplash URL for a given photo id. */
+function photo(id: string, width: number) {
+  return `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${width}&q=80`;
+}
+
+const customers = [
+  { name: "Maya", image: photo("1494790108377-be9c29b29330", 96) },
+  { name: "Daniel", image: photo("1507003211169-0a1dd7228f2d", 96) },
+  { name: "Sofia", image: photo("1438761681033-6461ffad8d80", 96) },
+];
+
 type Slide = {
   eyebrow: string;
   heading: string;
   highlight: string;
   description: string;
-  shell: string;
-  orb: string;
+  cover: string;
+  featured: { image: string; badge: string; title: string; price: string };
+  highlightClass: string;
   accent: string;
-  chip: string;
+  progress: string;
+  glow: string;
+  labelClass: string;
   basketLabel: string;
   basketPrice: string;
-  items: { emoji: string; name: string; price: string; tile: string }[];
-  note: { icon: "truck" | "leaf" | "star"; title: string; subtitle: string };
+  items: { image: string; name: string; price: string }[];
+  note: { image: string; title: string; subtitle: string };
+  floatLeft: { image: string; caption: string };
+  floatRight: { image: string; caption: string };
 };
 
 const slides: Slide[] = [
@@ -43,22 +55,54 @@ const slides: Slide[] = [
     highlight: "delivered with a little magic.",
     description:
       "Hand-picked produce, pantry staples and everyday essentials from 500+ local farms — at your door in under 60 minutes.",
-    shell: "from-emerald-100 via-lime-100 to-teal-50",
-    orb: "bg-lime-300/50",
-    accent: "from-emerald-600 via-green-600 to-lime-500",
-    chip: "border-primary/20 bg-primary/10 text-primary",
+    cover: photo("1542838132-92c53300491e", 1800),
+    featured: {
+      image: photo("1540420773420-3366772f4999", 900),
+      badge: "Today's pick",
+      title: "Garden harvest bowl",
+      price: "$8.90",
+    },
+    highlightClass: "from-lime-200 via-lime-300 to-emerald-300",
+    accent: "from-emerald-500 via-green-500 to-lime-500",
+    progress: "from-lime-300 to-emerald-400",
+    glow: "bg-lime-400/25",
+    labelClass: "text-emerald-700",
     basketLabel: "Today's fresh basket",
     basketPrice: "$24.80",
     items: [
-      { emoji: "🥑", name: "Avocados", price: "$4.80", tile: "from-lime-50 to-emerald-50" },
-      { emoji: "🥦", name: "Broccoli", price: "$3.20", tile: "from-green-50 to-lime-50" },
-      { emoji: "🍓", name: "Strawberries", price: "$5.50", tile: "from-rose-50 to-pink-50" },
-      { emoji: "🥛", name: "Whole milk", price: "$2.40", tile: "from-sky-50 to-blue-50" },
+      {
+        image: photo("1523049673857-eb18f1d7b578", 320),
+        name: "Avocados",
+        price: "$4.80",
+      },
+      {
+        image: photo("1459411621453-7b03977f4bfc", 320),
+        name: "Broccoli",
+        price: "$3.20",
+      },
+      {
+        image: photo("1464965911861-746a04b4bca6", 320),
+        name: "Strawberries",
+        price: "$5.50",
+      },
+      {
+        image: photo("1550583724-b2692b85b150", 320),
+        name: "Whole milk",
+        price: "$2.40",
+      },
     ],
     note: {
-      icon: "truck",
+      image: photo("1543168256-418811576931", 160),
       title: "Arriving in 12 min",
       subtitle: "Courier is 1.2 km away",
+    },
+    floatLeft: {
+      image: photo("1590502593747-42a996133562", 240),
+      caption: "Zesty picks",
+    },
+    floatRight: {
+      image: photo("1523049673857-eb18f1d7b578", 240),
+      caption: "Creamy & ripe",
     },
   },
   {
@@ -67,22 +111,54 @@ const slides: Slide[] = [
     highlight: "picked at peak goodness.",
     description:
       "Discover organic fruits, crisp vegetables and artisan bakery finds harvested every morning from farms around the corner.",
-    shell: "from-amber-100 via-orange-50 to-lime-100",
-    orb: "bg-amber-300/50",
+    cover: photo("1488459716781-31db52582fe9", 1800),
+    featured: {
+      image: photo("1543168256-418811576931", 900),
+      badge: "Best seller",
+      title: "Morning market box",
+      price: "$31.40",
+    },
+    highlightClass: "from-amber-200 via-orange-200 to-rose-200",
     accent: "from-amber-500 via-orange-500 to-rose-400",
-    chip: "border-amber-500/25 bg-amber-500/10 text-amber-700",
+    progress: "from-amber-300 to-orange-400",
+    glow: "bg-orange-400/25",
+    labelClass: "text-amber-700",
     basketLabel: "Market morning picks",
     basketPrice: "$31.40",
     items: [
-      { emoji: "🍅", name: "Heirloom tomatoes", price: "$3.90", tile: "from-red-50 to-orange-50" },
-      { emoji: "🥐", name: "Croissants", price: "$4.20", tile: "from-amber-50 to-yellow-50" },
-      { emoji: "🍯", name: "Wildflower honey", price: "$8.90", tile: "from-yellow-50 to-amber-50" },
-      { emoji: "🍞", name: "Sourdough", price: "$5.20", tile: "from-orange-50 to-amber-50" },
+      {
+        image: photo("1592924357228-91a4daadcfea", 320),
+        name: "Heirloom tomatoes",
+        price: "$3.90",
+      },
+      {
+        image: photo("1555507036-ab1f4038808a", 320),
+        name: "Croissants",
+        price: "$4.20",
+      },
+      {
+        image: photo("1587049352851-8d4e89133924", 320),
+        name: "Wildflower honey",
+        price: "$8.90",
+      },
+      {
+        image: photo("1509440159596-0249088772ff", 320),
+        name: "Sourdough",
+        price: "$5.20",
+      },
     ],
     note: {
-      icon: "leaf",
+      image: photo("1587049352851-8d4e89133924", 160),
       title: "100% Organic",
       subtitle: "Certified local growers",
+    },
+    floatLeft: {
+      image: photo("1592924357228-91a4daadcfea", 240),
+      caption: "Vine-ripened",
+    },
+    floatRight: {
+      image: photo("1587049352851-8d4e89133924", 240),
+      caption: "Raw honey",
     },
   },
   {
@@ -91,22 +167,54 @@ const slides: Slide[] = [
     highlight: "sorted in seconds.",
     description:
       "Smart baskets, real-time order tracking and carbon-neutral delivery in 60 minutes — groceries finally on your schedule.",
-    shell: "from-sky-100 via-teal-50 to-emerald-100",
-    orb: "bg-teal-300/50",
+    cover: photo("1610832958506-aa56368176cf", 1800),
+    featured: {
+      image: photo("1467003909585-2f8a72700288", 900),
+      badge: "Chef's pick",
+      title: "Salmon dinner kit",
+      price: "$12.50",
+    },
+    highlightClass: "from-cyan-200 via-teal-200 to-emerald-200",
     accent: "from-teal-600 via-emerald-600 to-sky-500",
-    chip: "border-teal-600/20 bg-teal-600/10 text-teal-700",
+    progress: "from-teal-300 to-sky-400",
+    glow: "bg-teal-400/25",
+    labelClass: "text-teal-700",
     basketLabel: "Weekly essentials",
     basketPrice: "$42.10",
     items: [
-      { emoji: "🥚", name: "Free-range eggs", price: "$4.60", tile: "from-amber-50 to-yellow-50" },
-      { emoji: "☕", name: "Cold brew", price: "$6.80", tile: "from-stone-50 to-rose-50" },
-      { emoji: "🐟", name: "Atlantic salmon", price: "$12.50", tile: "from-cyan-50 to-sky-50" },
-      { emoji: "🥩", name: "Grass-fed beef", price: "$11.90", tile: "from-rose-50 to-red-50" },
+      {
+        image: photo("1506976785307-8732e854ad03", 320),
+        name: "Free-range eggs",
+        price: "$4.60",
+      },
+      {
+        image: photo("1517701550927-30cf4ba1dba5", 320),
+        name: "Cold brew",
+        price: "$6.80",
+      },
+      {
+        image: photo("1467003909585-2f8a72700288", 320),
+        name: "Atlantic salmon",
+        price: "$12.50",
+      },
+      {
+        image: photo("1603048297172-c92544798d5a", 320),
+        name: "Grass-fed beef",
+        price: "$11.90",
+      },
     ],
     note: {
-      icon: "star",
+      image: photo("1517701550927-30cf4ba1dba5", 160),
       title: "4.9 / 5 rating",
       subtitle: "Loved by 12k+ families",
+    },
+    floatLeft: {
+      image: photo("1506976785307-8732e854ad03", 240),
+      caption: "Free-range",
+    },
+    floatRight: {
+      image: photo("1543168256-418811576931", 240),
+      caption: "Pantry ready",
     },
   },
 ];
@@ -233,149 +341,243 @@ export function HeroSlider() {
       onFocusCapture={() => setPaused(true)}
       onBlurCapture={() => setPaused(false)}
     >
-      <div
-        className={cn(
-          "relative overflow-hidden rounded-[2.5rem] border border-white/70 bg-gradient-to-br p-5 shadow-2xl shadow-emerald-950/10 transition-colors duration-700 sm:p-8 lg:p-12",
-          slide.shell,
-        )}
-      >
-        <motion.div
+      <div className="relative overflow-hidden rounded-[2.5rem] border border-white/15 bg-[#052318] shadow-[0_45px_120px_-40px_rgba(4,40,26,0.7)] sm:rounded-[2.75rem]">
+        {/* Full-bleed market photography with a slow pan on the active slide */}
+        {slides.map((item, index) => (
+          <motion.div
+            key={item.cover}
+            aria-hidden
+            initial={false}
+            animate={{
+              opacity: index === active ? 1 : 0,
+              scale: reduceMotion ? 1 : index === active ? 1.07 : 1,
+            }}
+            transition={{
+              opacity: { duration: 0.8, ease: "easeOut" },
+              scale: { duration: SLIDE_DURATION / 1000 + 1.5, ease: "linear" },
+            }}
+            className="absolute inset-0"
+          >
+            <img
+              src={item.cover}
+              alt=""
+              loading={index === 0 ? "eager" : "lazy"}
+              decoding="async"
+              className="size-full object-cover"
+            />
+          </motion.div>
+        ))}
+
+        <div
           aria-hidden
-          animate={
-            reduceMotion
-              ? undefined
-              : { scale: [1, 1.12, 1], opacity: [0.75, 1, 0.75] }
-          }
-          transition={{ duration: 9, repeat: Infinity, ease: "easeInOut" }}
+          className="absolute inset-0 bg-gradient-to-r from-[#031a12]/95 via-[#031a12]/86 to-[#031a12]/60 lg:via-[#031a12]/78 lg:to-[#031a12]/35"
+        />
+        <div
+          aria-hidden
+          className="absolute inset-0 bg-gradient-to-t from-[#031a12]/90 via-transparent to-[#031a12]/40"
+        />
+        <div
+          aria-hidden
+          className="bg-dot-pattern pointer-events-none absolute inset-0 opacity-25"
+        />
+
+        <motion.div
+          key={`glow-${active}`}
+          aria-hidden
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.9 }}
           className={cn(
-            "pointer-events-none absolute -left-24 -top-24 size-80 rounded-full blur-3xl transition-colors duration-700",
-            slide.orb,
+            "pointer-events-none absolute -right-20 -top-24 size-[26rem] rounded-full blur-3xl",
+            slide.glow,
           )}
         />
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -bottom-28 right-1/4 size-80 rounded-full bg-white/40 blur-3xl"
-        />
-        <div
-          aria-hidden
-          className="bg-grid-soft pointer-events-none absolute inset-0 opacity-40"
-        />
 
-        <div className="relative grid items-center gap-10 lg:grid-cols-[1.05fr_1fr] lg:gap-12">
-          <AnimatePresence mode="wait" custom={direction}>
-            <motion.div
-              key={`copy-${active}`}
-              custom={direction}
-              variants={copyVariants}
-              initial="enter"
-              animate="center"
-              exit="exit"
-            >
-              <motion.span
-                variants={copyItem}
-                className={cn(
-                  "inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-bold backdrop-blur",
-                  slide.chip,
-                )}
-              >
-                <Leaf className="size-3.5" />
-                {slide.eyebrow}
-              </motion.span>
-
-              <motion.h1
-                variants={copyItem}
-                className="mt-6 text-3xl font-extrabold leading-[1.07] tracking-tight text-brand-deep sm:text-5xl lg:text-[3.4rem] xl:text-6xl"
-              >
-                {slide.heading}
-                <br />
-                <span className="text-gradient">{slide.highlight}</span>
-              </motion.h1>
-
-              <motion.p
-                variants={copyItem}
-                className="mt-5 max-w-xl text-sm leading-relaxed text-foreground/70 sm:text-base lg:text-lg"
-              >
-                {slide.description}
-              </motion.p>
-
+        <div className="relative z-10 grid items-center gap-10 p-5 sm:p-8 lg:grid-cols-[1.04fr_0.96fr] lg:gap-12 lg:p-10 xl:p-12">
+          {/* Copy */}
+          <div className="relative">
+            <AnimatePresence mode="popLayout" custom={direction}>
               <motion.div
-                variants={copyItem}
-                className="mt-8 flex flex-wrap items-center gap-3"
+                key={`copy-${active}`}
+                custom={direction}
+                variants={copyVariants}
+                initial="enter"
+                animate="center"
+                exit="exit"
               >
-                <AnimatedLink
-                  href="/shop"
-                  className="group inline-flex h-12 items-center justify-center gap-2 rounded-full bg-brand-deep px-6 text-sm font-bold text-white shadow-xl shadow-emerald-950/20 transition-colors hover:bg-primary hover:shadow-primary/30"
+                <motion.div
+                  variants={copyItem}
+                  className="inline-flex items-center gap-3 rounded-full border border-white/15 bg-white/10 py-1.5 pl-2 pr-4 backdrop-blur-md"
                 >
-                  Shop Now
-                  <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
-                </AnimatedLink>
-                <span className="inline-flex items-center gap-2 rounded-full border border-white/70 bg-white/50 px-4 py-2.5 text-xs font-semibold text-brand-deep backdrop-blur">
-                  <Truck className="size-4 text-primary" />
-                  Free delivery over $40
-                </span>
-              </motion.div>
-
-              <motion.div
-                variants={copyItem}
-                className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3"
-              >
-                <div className="flex items-center gap-2">
-                  <div className="flex items-center gap-0.5">
-                    {Array.from({ length: 5 }).map((_, index) => (
-                      <motion.span
-                        key={index}
-                        initial={{ opacity: 0, scale: 0.4, rotate: -30 }}
-                        animate={{ opacity: 1, scale: 1, rotate: 0 }}
-                        transition={{
-                          type: "spring",
-                          stiffness: 420,
-                          damping: 16,
-                          delay: 0.35 + index * 0.06,
-                        }}
+                  <span className="flex -space-x-2">
+                    {slide.items.slice(0, 3).map((item) => (
+                      <span
+                        key={item.name}
+                        className="relative size-6 overflow-hidden rounded-full border-2 border-white/80 shadow-sm"
                       >
-                        <Star className="size-3.5 fill-amber-400 text-amber-400" />
-                      </motion.span>
+                        <img
+                          src={item.image}
+                          alt=""
+                          loading="lazy"
+                          className="size-full object-cover"
+                        />
+                      </span>
                     ))}
-                  </div>
-                  <span className="text-xs font-bold text-brand-deep">
-                    4.9 · 12k+ happy families
                   </span>
-                </div>
-                <div className="flex items-center gap-4 text-xs font-semibold text-brand-deep/70">
-                  <span>500+ local farms</span>
-                  <span className="size-1 rounded-full bg-brand-deep/30" />
-                  <span>60-min delivery</span>
-                </div>
-              </motion.div>
-            </motion.div>
-          </AnimatePresence>
+                  <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/90 sm:text-[11px]">
+                    {slide.eyebrow}
+                  </span>
+                </motion.div>
 
-          {/* Slide visual */}
-          <div className="relative mx-auto w-full max-w-md">
+                <motion.h1
+                  variants={copyItem}
+                  className="mt-6 text-[2.1rem] font-extrabold leading-[1.02] tracking-tight text-white sm:text-5xl lg:text-[3.5rem] xl:text-[4.05rem]"
+                >
+                  {slide.heading}
+                  <br />
+                  <span
+                    className={cn(
+                      "bg-gradient-to-r bg-clip-text font-serif italic text-transparent",
+                      slide.highlightClass,
+                    )}
+                  >
+                    {slide.highlight}
+                  </span>
+                </motion.h1>
+
+                <motion.p
+                  variants={copyItem}
+                  className="mt-5 max-w-xl text-sm leading-relaxed text-white/75 sm:text-base lg:text-[1.05rem]"
+                >
+                  {slide.description}
+                </motion.p>
+
+                <motion.div
+                  variants={copyItem}
+                  className="mt-8 flex flex-wrap items-center gap-3"
+                >
+                  <AnimatedLink
+                    href="/shop"
+                    className="group inline-flex h-12 items-center justify-center gap-2.5 rounded-full bg-white px-5 text-sm font-extrabold text-[#0b2f21] shadow-[0_20px_45px_-18px_rgba(255,255,255,0.55)] transition-colors hover:bg-brand-lime"
+                  >
+                    Shop Now
+                    <span className="grid size-6 place-items-center rounded-full bg-[#0b2f21] text-xs text-white transition-transform duration-300 group-hover:translate-x-0.5">
+                      →
+                    </span>
+                  </AnimatedLink>
+
+                  <span className="inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-white/10 py-1.5 pl-1.5 pr-4 text-xs font-semibold text-white/90 backdrop-blur-md">
+                    <span className="relative size-8 overflow-hidden rounded-full ring-2 ring-white/20">
+                      <img
+                        src={slide.note.image}
+                        alt=""
+                        loading="lazy"
+                        className="size-full object-cover"
+                      />
+                    </span>
+                    Free delivery over $40
+                  </span>
+                </motion.div>
+
+                <motion.div
+                  variants={copyItem}
+                  className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="flex -space-x-2.5">
+                      {customers.map((person) => (
+                        <span
+                          key={person.name}
+                          className="relative size-9 overflow-hidden rounded-full border-2 border-white/70 shadow-lg shadow-black/25"
+                        >
+                          <img
+                            src={person.image}
+                            alt={person.name}
+                            loading="lazy"
+                            className="size-full object-cover"
+                          />
+                        </span>
+                      ))}
+                    </div>
+                    <div className="text-xs leading-tight">
+                      <p className="font-extrabold text-white">4.9/5 rating</p>
+                      <p className="mt-0.5 text-white/60">
+                        Loved by 12k+ families
+                      </p>
+                    </div>
+                  </div>
+                  <div className="hidden h-8 w-px bg-white/15 sm:block" />
+                  <div className="flex items-center gap-4 text-xs font-semibold text-white/70">
+                    <span>500+ local farms</span>
+                    <span className="size-1 rounded-full bg-brand-lime/70" />
+                    <span>60-min delivery</span>
+                  </div>
+                </motion.div>
+              </motion.div>
+            </AnimatePresence>
+          </div>
+
+          {/* Image-led bento visual */}
+          <div className="relative mx-auto w-full max-w-[540px] lg:max-w-none">
+            <motion.div
+              aria-hidden
+              animate={
+                reduceMotion
+                  ? undefined
+                  : { opacity: [0.65, 1, 0.65], scale: [1, 1.06, 1] }
+              }
+              transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }}
+              className={cn(
+                "pointer-events-none absolute -inset-8 rounded-[3rem] blur-3xl",
+                slide.glow,
+              )}
+            />
+
             <Floating
-              className="pointer-events-none absolute -left-5 top-8 z-20 hidden sm:block"
-              y={10}
-              rotate={-9}
+              className="pointer-events-none absolute -left-7 top-16 z-20 hidden sm:block"
+              y={9}
+              rotate={-6}
               duration={4.8}
             >
-              <span className="grid size-12 place-items-center rounded-2xl border border-white/80 bg-white/85 text-2xl shadow-xl shadow-emerald-950/10 backdrop-blur">
-                🥑
-              </span>
+              <div className="w-24 rounded-2xl border border-white/70 bg-white p-1.5 pb-3 shadow-2xl shadow-black/40">
+                <span className="relative block h-20 overflow-hidden rounded-xl">
+                  <img
+                    src={slide.floatLeft.image}
+                    alt=""
+                    loading="lazy"
+                    className="size-full object-cover"
+                  />
+                </span>
+                <span className="mt-1.5 block text-center text-[8px] font-extrabold uppercase tracking-[0.14em] text-[#123524]">
+                  {slide.floatLeft.caption}
+                </span>
+              </div>
             </Floating>
+
             <Floating
-              className="pointer-events-none absolute -right-4 bottom-16 z-20 hidden sm:block"
+              className="pointer-events-none absolute -right-6 bottom-24 z-20 hidden sm:block"
               y={-8}
-              rotate={8}
+              rotate={6}
               duration={5.6}
               delay={0.4}
             >
-              <span className="grid size-11 place-items-center rounded-2xl border border-white/80 bg-white/85 text-xl shadow-xl shadow-emerald-950/10 backdrop-blur">
-                🍋
-              </span>
+              <div className="w-24 rounded-2xl border border-white/70 bg-white p-1.5 pb-3 shadow-2xl shadow-black/40">
+                <span className="relative block h-20 overflow-hidden rounded-xl">
+                  <img
+                    src={slide.floatRight.image}
+                    alt=""
+                    loading="lazy"
+                    className="size-full object-cover"
+                  />
+                </span>
+                <span className="mt-1.5 block text-center text-[8px] font-extrabold uppercase tracking-[0.14em] text-[#123524]">
+                  {slide.floatRight.caption}
+                </span>
+              </div>
             </Floating>
 
-            <TiltPanel maxTilt={7} lift={false} className="w-full rounded-[2.25rem]">
-              <AnimatePresence mode="wait" custom={direction}>
+            <TiltPanel maxTilt={6} lift={false} className="w-full rounded-[2.5rem]">
+              <AnimatePresence mode="popLayout" custom={direction}>
                 <motion.div
                   key={`visual-${active}`}
                   custom={direction}
@@ -385,92 +587,126 @@ export function HeroSlider() {
                   exit="exit"
                   className="relative w-full"
                 >
-                  <div className="relative rounded-[2.25rem] border border-white/80 bg-white/75 p-3.5 shadow-[0_28px_70px_-24px_rgba(6,78,59,0.4)] backdrop-blur-xl sm:p-4">
-                    <div
-                      className={cn(
-                        "relative overflow-hidden rounded-[1.75rem] bg-gradient-to-br p-5 text-white sm:p-6",
-                        slide.accent,
-                      )}
-                    >
+                  <div className="relative rounded-[2.5rem] border border-white/25 bg-white/15 p-3 shadow-[0_35px_90px_-28px_rgba(0,0,0,0.75)] backdrop-blur-2xl sm:p-4">
+                    <div className="relative overflow-hidden rounded-[2rem] bg-[#fff9ee] p-4 text-[#123524] shadow-xl shadow-black/20 sm:p-5">
                       <div
                         aria-hidden
-                        className="absolute -right-10 -top-10 size-36 rounded-full bg-white/15 blur-2xl"
+                        className="pointer-events-none absolute -right-12 -top-16 size-48 rounded-full bg-gradient-to-br from-amber-200/70 via-orange-100/40 to-transparent blur-2xl"
                       />
-                      <motion.div
-                        aria-hidden
-                        className="pointer-events-none absolute inset-0 bg-[linear-gradient(110deg,transparent_25%,rgba(255,255,255,0.22)_45%,transparent_65%)]"
-                        animate={{ x: ["-130%", "130%"] }}
-                        transition={{
-                          duration: 4.8,
-                          repeat: Infinity,
-                          ease: "easeInOut",
-                          repeatDelay: 1.4,
-                        }}
-                      />
+
                       <motion.div
                         variants={fadeItem}
-                        className="relative flex items-center justify-between gap-3"
+                        className="relative flex items-start justify-between gap-3"
                       >
                         <div>
-                          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/70">
+                          <p
+                            className={cn(
+                              "text-[9px] font-extrabold uppercase tracking-[0.2em] sm:text-[10px]",
+                              slide.labelClass,
+                            )}
+                          >
                             {slide.basketLabel}
                           </p>
-                          <p className="mt-1 text-base font-extrabold sm:text-lg">
+                          <p className="mt-1 text-lg font-extrabold tracking-tight text-[#123524] sm:text-xl">
                             Fresh &amp; delicious
                           </p>
                         </div>
-                        <span className="shrink-0 rounded-full bg-white/20 px-3 py-1 text-xs font-bold backdrop-blur">
+                        <span
+                          className={cn(
+                            "shrink-0 rounded-full bg-gradient-to-r px-3.5 py-1.5 text-xs font-extrabold text-white shadow-md",
+                            slide.accent,
+                          )}
+                        >
                           {slide.basketPrice}
                         </span>
                       </motion.div>
 
-                      <div className="relative mt-5 grid grid-cols-2 gap-2.5">
-                        {slide.items.map((item) => (
-                          <motion.div
-                            key={item.name}
-                            variants={popItem}
-                            className={cn(
-                              "flex items-center gap-2.5 rounded-2xl bg-gradient-to-br p-2.5 shadow-lg shadow-emerald-950/10",
-                              item.tile,
-                            )}
-                          >
-                            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/80 text-xl shadow-sm sm:size-11 sm:text-2xl">
-                              {item.emoji}
-                            </span>
-                            <div className="min-w-0">
-                              <p className="truncate text-[11px] font-bold text-brand-deep">
-                                {item.name}
-                              </p>
-                              <p className="text-[10px] font-bold text-primary">
-                                {item.price}
-                              </p>
-                            </div>
-                          </motion.div>
-                        ))}
+                      <div className="relative mt-4 grid gap-2.5 sm:grid-cols-[0.95fr_1.15fr]">
+                        {/* Feature photo */}
+                        <motion.div
+                          variants={fadeItem}
+                          className="group relative h-40 overflow-hidden rounded-[1.5rem] sm:h-auto sm:min-h-[290px]"
+                        >
+                          <img
+                            src={slide.featured.image}
+                            alt={slide.featured.title}
+                            loading="lazy"
+                            className="absolute inset-0 size-full object-cover transition-transform duration-700 group-hover:scale-105"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent" />
+                          <span className="absolute left-3 top-3 rounded-full bg-white/20 px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-[0.14em] text-white backdrop-blur-md">
+                            {slide.featured.badge}
+                          </span>
+                          <div className="absolute inset-x-3 bottom-3 text-white">
+                            <p className="text-sm font-extrabold leading-snug">
+                              {slide.featured.title}
+                            </p>
+                            <p className="mt-1 text-xs font-extrabold text-lime-200">
+                              {slide.featured.price}
+                            </p>
+                          </div>
+                        </motion.div>
+
+                        {/* Four photo product tiles */}
+                        <div className="grid grid-cols-2 gap-2.5">
+                          {slide.items.map((item) => (
+                            <motion.div
+                              key={item.name}
+                              variants={popItem}
+                              className="group overflow-hidden rounded-[1.35rem] border border-[#eadfcb] bg-white/85 p-1.5 shadow-sm transition-shadow duration-300 hover:shadow-lg hover:shadow-amber-950/10"
+                            >
+                              <span className="relative block h-14 overflow-hidden rounded-[0.95rem] sm:h-[76px]">
+                                <img
+                                  src={item.image}
+                                  alt={item.name}
+                                  loading="lazy"
+                                  className="size-full object-cover transition-transform duration-500 group-hover:scale-110"
+                                />
+                              </span>
+                              <div className="px-1 pb-1 pt-1.5">
+                                <p
+                                  className="truncate text-[10px] font-extrabold text-[#123524] sm:text-[11px]"
+                                  title={item.name}
+                                >
+                                  {item.name}
+                                </p>
+                                <p
+                                  className={cn(
+                                    "mt-0.5 text-[10px] font-extrabold",
+                                    slide.labelClass,
+                                  )}
+                                >
+                                  {item.price}
+                                </p>
+                              </div>
+                            </motion.div>
+                          ))}
+                        </div>
                       </div>
 
                       <motion.div
                         variants={fadeItem}
-                        className="relative mt-4 flex items-center justify-between rounded-2xl bg-brand-deep/90 px-3.5 py-2.5 text-white backdrop-blur"
+                        className="relative mt-3 flex items-center justify-between gap-3 rounded-[1.35rem] bg-[#0b2f21] px-3 py-2.5 text-white shadow-lg shadow-emerald-950/15"
                       >
-                        <div className="flex items-center gap-2.5">
-                          <span className="grid size-8 place-items-center rounded-full bg-brand-lime/20 text-brand-lime">
-                            {slide.note.icon === "truck" ? (
-                              <Truck className="size-4" />
-                            ) : slide.note.icon === "leaf" ? (
-                              <Leaf className="size-4" />
-                            ) : (
-                              <Star className="size-4" />
-                            )}
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span className="relative size-10 shrink-0 overflow-hidden rounded-xl ring-2 ring-white/15">
+                            <img
+                              src={slide.note.image}
+                              alt=""
+                              loading="lazy"
+                              className="size-full object-cover"
+                            />
                           </span>
-                          <div>
-                            <p className="text-[11px] font-bold">{slide.note.title}</p>
-                            <p className="text-[10px] text-white/60">
+                          <div className="min-w-0">
+                            <p className="truncate text-[11px] font-bold">
+                              {slide.note.title}
+                            </p>
+                            <p className="truncate text-[10px] text-white/60">
                               {slide.note.subtitle}
                             </p>
                           </div>
                         </div>
-                        <span className="rounded-full bg-brand-lime px-2.5 py-1 text-[10px] font-extrabold text-brand-deep">
+                        <span className="shrink-0 rounded-full bg-brand-lime px-2.5 py-1 text-[10px] font-extrabold text-[#123524]">
                           Fresh
                         </span>
                       </motion.div>
@@ -483,8 +719,8 @@ export function HeroSlider() {
         </div>
 
         {/* Controls */}
-        <div className="relative mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-brand-deep/10 pt-5">
-          <div className="flex items-center gap-2">
+        <div className="relative z-10 mt-2 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 px-5 py-5 sm:px-8 lg:px-10 xl:px-12">
+          <div className="flex items-center gap-2.5">
             {slides.map((item, index) => (
               <motion.button
                 key={item.eyebrow}
@@ -493,24 +729,34 @@ export function HeroSlider() {
                 onClick={() => goTo(index)}
                 aria-label={`Go to slide ${index + 1}: ${item.eyebrow}`}
                 aria-current={index === active ? "true" : undefined}
-                whileTap={reduceMotion ? undefined : { scale: 0.88 }}
+                whileTap={reduceMotion ? undefined : { scale: 0.94 }}
                 className={cn(
-                  "relative h-2 rounded-full transition-colors duration-300",
+                  "group relative h-12 w-16 overflow-hidden rounded-xl border-2 transition-all duration-300 sm:w-20",
                   index === active
-                    ? "w-8"
-                    : "w-2 bg-brand-deep/25 hover:bg-brand-deep/50",
+                    ? "border-brand-lime shadow-[0_0_0_3px_rgba(190,242,100,0.18)]"
+                    : "border-white/15 opacity-60 hover:opacity-100",
                 )}
               >
-                {index === active && (
-                  <motion.span
-                    layoutId="hero-active-dot"
-                    className="absolute inset-0 rounded-full bg-brand-deep"
-                    transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                  />
-                )}
+                <img
+                  src={item.cover}
+                  alt=""
+                  loading="lazy"
+                  className="size-full object-cover transition-transform duration-500 group-hover:scale-110"
+                />
+                <span
+                  className={cn(
+                    "absolute inset-0 bg-gradient-to-t to-transparent",
+                    index === active
+                      ? "from-black/60 via-black/5"
+                      : "from-black/70 via-black/30",
+                  )}
+                />
+                <span className="absolute bottom-1 left-1.5 text-[9px] font-extrabold tracking-wider text-white">
+                  0{index + 1}
+                </span>
               </motion.button>
             ))}
-            <span className="ml-2 text-xs font-bold tabular-nums text-brand-deep/60">
+            <span className="ml-1 text-xs font-bold tabular-nums text-white/60 sm:ml-2">
               0{active + 1} / 0{slides.length}
             </span>
           </div>
@@ -523,9 +769,9 @@ export function HeroSlider() {
               whileHover={reduceMotion ? undefined : { y: -2, scale: 1.05 }}
               whileTap={reduceMotion ? undefined : { scale: 0.92 }}
               transition={{ type: "spring", stiffness: 420, damping: 22 }}
-              className="grid size-10 place-items-center rounded-full border border-brand-deep/15 bg-white/60 text-brand-deep backdrop-blur transition-colors hover:bg-white hover:shadow-md"
+              className="grid size-11 place-items-center rounded-full border border-white/20 bg-white/10 text-lg font-bold text-white backdrop-blur-md transition-colors hover:bg-white hover:text-[#0b2f21]"
             >
-              <ChevronLeft className="size-[18px]" />
+              ←
             </motion.button>
             <motion.button
               type="button"
@@ -534,9 +780,9 @@ export function HeroSlider() {
               whileHover={reduceMotion ? undefined : { y: -2, scale: 1.05 }}
               whileTap={reduceMotion ? undefined : { scale: 0.92 }}
               transition={{ type: "spring", stiffness: 420, damping: 22 }}
-              className="grid size-10 place-items-center rounded-full bg-brand-deep text-white shadow-lg shadow-emerald-950/20 transition-colors hover:bg-primary"
+              className="grid size-11 place-items-center rounded-full bg-white text-lg font-bold text-[#0b2f21] shadow-lg shadow-black/25 transition-colors hover:bg-brand-lime"
             >
-              <ChevronRight className="size-[18px]" />
+              →
             </motion.button>
           </div>
         </div>
@@ -545,11 +791,14 @@ export function HeroSlider() {
         {!paused && (
           <div
             aria-hidden
-            className="absolute inset-x-0 bottom-0 h-1 bg-brand-deep/10"
+            className="absolute inset-x-0 bottom-0 z-20 h-1 bg-white/10"
           >
             <motion.div
               key={`progress-${active}`}
-              className="h-full origin-left bg-gradient-to-r from-emerald-500 to-lime-400"
+              className={cn(
+                "h-full origin-left bg-gradient-to-r",
+                slide.progress,
+              )}
               initial={{ scaleX: reduceMotion ? 1 : 0 }}
               animate={{ scaleX: 1 }}
               transition={

@@ -1,11 +1,14 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowRight,
   Heart,
+  Loader2,
+  LogIn,
   ShoppingBag,
   ShoppingBasket,
   Sparkles,
@@ -20,14 +23,28 @@ import {
 } from "@/components/dashboard/shared";
 import { ProductGridSkeleton } from "@/components/system-states";
 import { useToast } from "@/components/toast-provider";
+import { authClient } from "@/lib/auth-client";
 import { getProductsByIds, type ApiProduct } from "@/lib/product-api";
 import { addToCart } from "@/lib/cart-store";
-import { clearWishlist, removeFromWishlist, useWishlist } from "@/lib/wishlist-store";
+import {
+  clearWishlist,
+  refreshWishlist,
+  removeFromWishlist,
+  usePendingWishlistIds,
+  useWishlist,
+  useWishlistError,
+  useWishlistStatus,
+} from "@/lib/wishlist-store";
 import { useAsyncData } from "@/lib/use-async-data";
 import { cn } from "@/lib/utils";
 
 export default function WishlistPage() {
   const ids = useWishlist();
+  const pendingIds = usePendingWishlistIds();
+  const wishlistStatus = useWishlistStatus();
+  const wishlistError = useWishlistError();
+  const { data: session, isPending: sessionPending } = authClient.useSession();
+  const router = useRouter();
   const { toast } = useToast();
 
   const load = useCallback(
@@ -38,18 +55,49 @@ export default function WishlistPage() {
     [ids],
   );
 
-  const { data, error, loading, refetch } = useAsyncData(
-    load,
-    "We could not load your wishlist products.",
+  const {
+    data,
+    error: loadError,
+    loading,
+    refetch,
+  } = useAsyncData(load, "We could not load your wishlist products.");
+
+  const error = wishlistError ?? loadError;
+  const syncingWishlist =
+    Boolean(session?.user) &&
+    (wishlistStatus === "idle" || wishlistStatus === "loading");
+  const loadingWishlist = sessionPending || syncingWishlist || (loading && !data);
+  const loadedProducts = useMemo(() => data ?? [], [data]);
+  // Filter against the live wishlist ids immediately so an optimistically
+  // removed card disappears without waiting for the catalogue refetch.
+  const products = useMemo(
+    () =>
+      loadedProducts.filter(
+        (product) =>
+          ids.includes(product.id) ||
+          (Boolean(product.slug) && ids.includes(product.slug as string)),
+      ),
+    [loadedProducts, ids],
+  );
+  const missingIds = ids.filter(
+    (id) => !loadedProducts.some((p) => p.id === id || p.slug === id),
   );
 
-  const products = data ?? [];
-  const missingIds = ids.filter(
-    (id) => !products.some((p) => p.id === id || p.slug === id),
-  );
+  const handleRetry = () => {
+    void refreshWishlist();
+    refetch();
+  };
 
   const handleAddToCart = (product: ApiProduct) => {
-    addToCart(product.id);
+    if (!addToCart(product.id)) {
+      toast({
+        variant: "info",
+        title: "Sign in required",
+        description: "Please sign in to add items to your cart.",
+      });
+      router.push(`/login?next=${encodeURIComponent("/wishlist")}`);
+      return;
+    }
     toast({
       variant: "success",
       title: "Added to cart",
@@ -58,6 +106,7 @@ export default function WishlistPage() {
   };
 
   const handleRemove = (id: string, name: string) => {
+    if (pendingIds.includes(id)) return;
     removeFromWishlist(id);
     toast({
       variant: "info",
@@ -65,6 +114,8 @@ export default function WishlistPage() {
       description: `${name} was removed.`,
     });
   };
+
+  const clearingWishlist = pendingIds.length > 0;
 
   return (
     <div className="relative overflow-hidden pb-16 sm:pb-20">
@@ -96,7 +147,9 @@ export default function WishlistPage() {
               </span>
               <button
                 type="button"
+                disabled={clearingWishlist}
                 onClick={() => {
+                  if (clearingWishlist) return;
                   clearWishlist();
                   toast({
                     variant: "info",
@@ -104,9 +157,13 @@ export default function WishlistPage() {
                     description: "All saved items were removed.",
                   });
                 }}
-                className="inline-flex h-10 items-center gap-1.5 rounded-full border border-border bg-card px-4 text-xs font-bold text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                className="inline-flex h-10 items-center gap-1.5 rounded-full border border-border bg-card px-4 text-xs font-bold text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:cursor-wait disabled:opacity-60"
               >
-                <Trash2 className="size-3.5" />
+                {clearingWishlist ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <Trash2 className="size-3.5" />
+                )}
                 Clear
               </button>
             </div>
@@ -114,7 +171,25 @@ export default function WishlistPage() {
         </div>
 
         <div className="mt-8">
-          {ids.length === 0 ? (
+          {loadingWishlist ? (
+            <ProductGridSkeleton count={4} />
+          ) : !session?.user ? (
+            <EmptyState
+              icon={LogIn}
+              eyebrow="Sign in required"
+              title="Sign in to see your wishlist"
+              description="Your saved products are stored securely in your GreenBasket account. Sign in to view and manage your wishlist on any device."
+              action={
+                <Link
+                  href="/login?next=%2Fwishlist"
+                  className="inline-flex h-11 items-center gap-2 rounded-full bg-brand-deep px-6 text-sm font-bold text-white transition-colors hover:bg-primary"
+                >
+                  Sign in to continue
+                  <ArrowRight className="size-4" />
+                </Link>
+              }
+            />
+          ) : ids.length === 0 ? (
             <EmptyState
               icon={Heart}
               eyebrow="Wishlist"
@@ -130,13 +205,11 @@ export default function WishlistPage() {
                 </Link>
               }
             />
-          ) : loading && !data ? (
-            <ProductGridSkeleton count={4} />
           ) : error && !data ? (
             <ErrorState
               title="Could not load wishlist"
               message={error}
-              onRetry={refetch}
+              onRetry={handleRetry}
               showNavigation
             />
           ) : (
@@ -150,6 +223,7 @@ export default function WishlistPage() {
                       product.price;
                     const onSale = price < product.price;
                     const outOfStock = (product.stock ?? 0) <= 0;
+                    const removing = pendingIds.includes(product.id);
                     return (
                       <motion.article
                         key={product.id}
@@ -185,11 +259,17 @@ export default function WishlistPage() {
                           />
                           <button
                             type="button"
+                            disabled={removing}
                             onClick={() => handleRemove(product.id, product.name)}
                             aria-label={`Remove ${product.name} from wishlist`}
-                            className="absolute right-3 top-3 grid size-9 place-items-center rounded-full bg-white/90 text-rose-500 shadow-sm backdrop-blur transition-transform hover:scale-105"
+                            aria-busy={removing}
+                            className="absolute right-3 top-3 grid size-9 place-items-center rounded-full bg-white/90 text-rose-500 shadow-sm backdrop-blur transition-transform hover:scale-105 disabled:cursor-wait disabled:opacity-70"
                           >
-                            <Heart className="size-4 fill-current" />
+                            {removing ? (
+                              <Loader2 className="size-4 animate-spin" />
+                            ) : (
+                              <Heart className="size-4 fill-current" />
+                            )}
                           </button>
                           <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
                             <span className="rounded-full bg-white/85 px-2.5 py-1 text-[10px] font-bold text-brand-deep backdrop-blur">

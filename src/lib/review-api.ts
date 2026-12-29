@@ -130,3 +130,39 @@ export async function createProductReview(input: {
     },
   );
 }
+
+export async function updateProductReview(input: {
+  productId: string;
+  reviewId: string;
+  rating: number;
+  comment: string;
+}) {
+  return apiRequest<{
+    review?: Partial<ProductReview>;
+    summary?: Partial<ReviewSummary>;
+    message?: string;
+  }>(
+    `/api/products/${encodeURIComponent(input.productId)}/reviews/${encodeURIComponent(input.reviewId)}`,
+    {
+      method: "PATCH",
+      json: {
+        rating: input.rating,
+        comment: input.comment,
+      },
+    },
+  );
+}
+
+export async function deleteProductReview(input: {
+  productId: string;
+  reviewId: string;
+}) {
+  return apiRequest<{
+    reviewId?: string;
+    summary?: Partial<ReviewSummary>;
+    message?: string;
+  }>(
+    `/api/products/${encodeURIComponent(input.productId)}/reviews/${encodeURIComponent(input.reviewId)}`,
+    { method: "DELETE" },
+  );
+}

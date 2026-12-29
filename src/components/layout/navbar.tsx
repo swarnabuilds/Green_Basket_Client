@@ -23,10 +23,16 @@ import { ThemeToggle } from "@/components/theme-provider";
 import { useToast } from "@/components/toast-provider";
 import { getErrorMessage } from "@/lib/api-client";
 import { authClient } from "@/lib/auth-client";
+import { clearAuthTokenCache } from "@/lib/auth-token";
 import { getInitials } from "@/lib/format";
 import { resolveRole, roleLabels } from "@/lib/auth-role";
-import { useCartCount } from "@/lib/cart-store";
-import { useWishlistCount, useWishlistSync } from "@/lib/wishlist-store";
+import { resetCart, useCartCount, useCartSync } from "@/lib/cart-store";
+import { clearCheckoutCoupon, clearDeliveryInfo } from "@/lib/checkout-delivery";
+import {
+  resetWishlist,
+  useWishlistCount,
+  useWishlistSync,
+} from "@/lib/wishlist-store";
 import { cn } from "@/lib/utils";
 
 type NavLink = {
@@ -59,7 +65,38 @@ export function Navbar() {
     [toast],
   );
 
+  const handleCartSyncError = useCallback(
+    (error: unknown) => {
+      console.error("[cart] Sync failed:", error);
+      toast({
+        variant: "error",
+        title: "Cart not synced",
+        description: getErrorMessage(
+          error,
+          "We could not save your cart right now. Please try again.",
+        ),
+      });
+    },
+    [toast],
+  );
+
+  useCartSync(user?.id, handleCartSyncError);
   useWishlistSync(user?.id, handleWishlistSyncError);
+
+  // Clear per-account checkout drafts when the signed-in account changes.
+  const previousUserIdRef = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (isPending) return;
+    const nextUserId = user?.id ?? null;
+    if (previousUserIdRef.current === undefined) {
+      previousUserIdRef.current = nextUserId;
+      return;
+    }
+    if (previousUserIdRef.current === nextUserId) return;
+    previousUserIdRef.current = nextUserId;
+    clearDeliveryInfo();
+    clearCheckoutCoupon();
+  }, [isPending, user?.id]);
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -104,6 +141,11 @@ export function Navbar() {
     setSigningOut(true);
     try {
       await authClient.signOut();
+      clearAuthTokenCache();
+      resetCart();
+      resetWishlist();
+      clearDeliveryInfo();
+      clearCheckoutCoupon();
       setProfileOpen(false);
       setMobileOpen(false);
       router.push("/");

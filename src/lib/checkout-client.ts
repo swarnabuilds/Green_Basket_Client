@@ -2,6 +2,7 @@
 
 import { loadStripe, type Stripe } from "@stripe/stripe-js";
 import type {
+  CheckoutPaymentMethod,
   CheckoutSessionInput,
   CheckoutSessionResponse,
   PaymentMethodsConfig,
@@ -42,9 +43,85 @@ export async function postCheckoutJson<T>(path: string, json: unknown): Promise<
   return data as T;
 }
 
+function isLoopbackHost(hostname: string) {
+  return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]";
+}
+
+/**
+ * Stripe and bKash payments must always happen on their own hosted checkout
+ * pages. Refuse to navigate anywhere else so customer credentials never touch
+ * this app and payment cannot be redirected to an untrusted origin.
+ */
+export function resolveCheckoutUrl(
+  response: CheckoutSessionResponse,
+  method: CheckoutPaymentMethod | string,
+): string {
+  const raw = (response.url || response.paymentUrl || "").trim();
+  if (!raw) {
+    throw new Error(
+      "The payment provider did not return a checkout page URL. Please try again.",
+    );
+  }
+
+  if (method === "stripe") {
+    let parsed: URL;
+    try {
+      parsed = new URL(raw);
+    } catch {
+      throw new Error(
+        "We could not verify Stripe's secure checkout page. Please try again.",
+      );
+    }
+    if (parsed.protocol !== "https:" || parsed.hostname !== "checkout.stripe.com") {
+      throw new Error(
+        "We could not verify Stripe's secure checkout page. Please try again.",
+      );
+    }
+    return parsed.toString();
+  }
+
+  if (method === "bkash") {
+    let parsed: URL;
+    try {
+      parsed = new URL(raw);
+    } catch {
+      throw new Error(
+        "We could not verify bKash's secure checkout page. Please try again.",
+      );
+    }
+    const host = parsed.hostname.toLowerCase();
+    const officialBkashHost = host === "bka.sh" || host.endsWith(".bka.sh");
+    const localMockHost =
+      process.env.NODE_ENV !== "production" && isLoopbackHost(host);
+    const allowed =
+      (parsed.protocol === "https:" && officialBkashHost) ||
+      (parsed.protocol === "http:" && localMockHost);
+    if (!allowed) {
+      throw new Error(
+        "We could not verify bKash's secure checkout page. Please try again.",
+      );
+    }
+    return parsed.toString();
+  }
+
+  return raw;
+}
+
 /** Creates the order and payment on Express via the Next BFF proxy. */
 export function startCheckout(input: CheckoutSessionInput) {
   return postCheckoutJson<CheckoutSessionResponse>("/api/checkout/session", input);
+}
+
+/** Starts (or restarts) payment for an existing unpaid order owned by the customer. */
+export function startOrderPayment(input: {
+  orderId: string;
+  paymentMethod: CheckoutPaymentMethod | string;
+  provider?: CheckoutPaymentMethod | string;
+}) {
+  return postCheckoutJson<CheckoutSessionResponse>(
+    "/api/checkout/session",
+    input,
+  );
 }
 
 /** @deprecated Use startCheckout — kept for backwards compatibility. */
@@ -84,8 +161,9 @@ export async function getPaymentMethods(): Promise<PaymentMethodsConfig> {
     return {
       cod: true,
       stripe: Boolean(data.stripe),
+      bkash: Boolean(data.bkash),
     };
   } catch {
-    return { cod: true, stripe: false };
+    return { cod: true, stripe: false, bkash: false };
   }
 }

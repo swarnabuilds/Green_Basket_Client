@@ -703,9 +703,24 @@ export function CustomerDashboard({
   };
 
   const handleCancelOrder = async () => {
-    if (!cancelTarget) return;
+    if (!cancelTarget || cancelling) return;
     const targetId = cancelTarget.id;
+    const previousOrder =
+      ordersData?.orders.find((order) => order.id === targetId) ?? cancelTarget;
     setCancelling(true);
+    // Mark the order as cancelled immediately; roll back only this order if
+    // the API rejects the cancellation.
+    ordersQuery.setData((previous) =>
+      previous
+        ? {
+            orders: previous.orders.map((order) =>
+              order.id === targetId
+                ? { ...order, status: "cancelled" }
+                : order,
+            ),
+          }
+        : previous,
+    );
     try {
       const result = await cancelCustomerOrder(targetId);
       ordersQuery.setData((previous) =>
@@ -725,6 +740,15 @@ export function CustomerDashboard({
       setCancelTarget(null);
       refreshOverview();
     } catch (error) {
+      ordersQuery.setData((previous) =>
+        previous
+          ? {
+              orders: previous.orders.map((order) =>
+                order.id === targetId ? previousOrder : order,
+              ),
+            }
+          : previous,
+      );
       toast({
         variant: "error",
         title: "Could not cancel order",
@@ -756,7 +780,7 @@ export function CustomerDashboard({
           userEmail={user.email ?? ""}
           userImage={user.image}
           roleLabel="Customer"
-          gradient="from-emerald-700 via-green-600 to-lime-500"
+          image="https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=1800&q=80"
           actions={
             <>
               <button
@@ -804,7 +828,7 @@ export function CustomerDashboard({
                       </div>
                     </div>
                   </div>
-                ) : overviewQuery.error ? (
+                ) : overviewQuery.error && !overview ? (
                   <ErrorState
                     eyebrow="Overview unavailable"
                     title="Could not load your account overview"
@@ -959,11 +983,11 @@ export function CustomerDashboard({
                       My Cart
                     </h2>
                     <p className="text-sm text-muted-foreground">
-                      Update quantities, remove items and proceed to checkout
+                      Update quantities, remove items and proceed to payment
                       whenever you are ready.
                     </p>
                   </div>
-                  <CartPanel showCheckout checkoutHref="/checkout" />
+                  <CartPanel showCheckout />
                 </div>
               )}
 
@@ -975,7 +999,7 @@ export function CustomerDashboard({
                     <ListSkeleton rows={3} />
                     <ListSkeleton rows={3} />
                   </div>
-                ) : ordersQuery.error ? (
+                ) : ordersQuery.error && !ordersData ? (
                   <ErrorState
                     eyebrow="Orders unavailable"
                     title="Could not load your orders"
@@ -1110,7 +1134,7 @@ export function CustomerDashboard({
                     <Skeleton className="h-[26rem]" />
                     <Skeleton className="h-[26rem]" />
                   </div>
-                ) : profileQuery.error ? (
+                ) : profileQuery.error && !profileData ? (
                   <ErrorState
                     eyebrow="Profile unavailable"
                     title="Could not load your profile"

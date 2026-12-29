@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   Bot,
@@ -382,6 +383,7 @@ function AssistantProductCard({
 
 export function AiAssistantWidget() {
   const { toast } = useToast();
+  const router = useRouter();
   const reduceMotion = useReducedMotion();
 
   const [open, setOpen] = useState(false);
@@ -591,7 +593,15 @@ export function AiAssistantWidget() {
 
   function handleAddToCart(product: ApiProduct) {
     if (product.stock <= 0 || product.active === false) return;
-    addToCart(product.id, 1);
+    if (!addToCart(product.id, 1)) {
+      toast({
+        variant: "info",
+        title: "Sign in to add items",
+        description: "Sign in to keep your cart saved to your account.",
+      });
+      router.push("/login?next=%2Fshop");
+      return;
+    }
     toast({
       variant: "success",
       title: "Added to cart",

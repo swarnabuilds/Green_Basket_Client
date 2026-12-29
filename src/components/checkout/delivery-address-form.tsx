@@ -17,11 +17,13 @@ export function DeliveryAddressForm({
   submitting,
   formError,
   onSubmit,
+  submitLabel = "Continue to Checkout",
 }: {
   initialDelivery?: DeliveryInfo | null;
   submitting: boolean;
   formError: string | null;
   onSubmit: (delivery: DeliveryInfo) => void;
+  submitLabel?: string;
 }) {
   const [name, setName] = useState(initialDelivery?.name ?? "");
   const [contactNumber, setContactNumber] = useState(
@@ -223,7 +225,7 @@ export function DeliveryAddressForm({
         ) : (
           <ArrowRight className="size-4" />
         )}
-        {submitting ? "Saving delivery details…" : "Continue to Checkout"}
+        {submitting ? "Saving delivery details…" : submitLabel}
       </button>
 
       <p className="mt-3 text-center text-[11px] text-muted-foreground">

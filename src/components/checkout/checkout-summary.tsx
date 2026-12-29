@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   BadgePercent,
@@ -18,7 +17,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { ProductThumb, formatPrice } from "@/components/dashboard/shared";
-import { removeFromCart } from "@/lib/cart-store";
+import { removeFromCart, usePendingCartIds } from "@/lib/cart-store";
 import type { CartEntry } from "@/lib/use-cart-products";
 import type { CouponValidationResult } from "@/lib/coupon-types";
 import { cn } from "@/lib/utils";
@@ -124,7 +123,7 @@ export function CheckoutSummaryCard({
   couponError: string | null;
   showRemove?: boolean;
 }) {
-  const router = useRouter();
+  const pendingIds = usePendingCartIds();
   const storeName = entries[0]?.product.storeName ?? "GreenBasket";
 
   return (
@@ -144,51 +143,60 @@ export function CheckoutSummaryCard({
       </div>
 
       <ul className="mt-5 max-h-72 space-y-3 overflow-y-auto pr-1">
-        {entries.map(({ product, quantity }) => (
-          <li
-            key={product.id}
-            className="flex items-center gap-3 rounded-2xl border border-border/60 bg-background/70 p-2.5"
-          >
-            <ProductThumb
-              image={product.image}
-              emoji={product.emoji}
-              tint={product.tint}
-              alt={product.name}
-              className="size-12 rounded-xl"
-              emojiClassName="text-xl"
-            />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-extrabold text-brand-deep">
-                {product.name}
-              </p>
-              <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-muted-foreground">
-                <Store className="size-3 text-primary" />
-                <span className="truncate">{product.storeName}</span>
-              </p>
-              <p className="mt-1 text-[11px] font-semibold text-muted-foreground">
-                {formatPrice(product.effectivePrice ?? product.price)} × {quantity}
-              </p>
-            </div>
-            <div className="flex flex-col items-end gap-1.5">
-              <span className="text-xs font-extrabold text-brand-deep">
-                {formatPrice((product.effectivePrice ?? product.price) * quantity)}
-              </span>
-              {showRemove && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    removeFromCart(product.id);
-                    router.refresh();
-                  }}
-                  aria-label={`Remove ${product.name}`}
-                  className="text-muted-foreground transition-colors hover:text-rose-600"
-                >
-                  <Trash2 className="size-3.5" />
-                </button>
-              )}
-            </div>
-          </li>
-        ))}
+        {entries.map(({ product, quantity }) => {
+          const removing = pendingIds.includes(product.id);
+          return (
+            <li
+              key={product.id}
+              aria-busy={removing}
+              className="flex items-center gap-3 rounded-2xl border border-border/60 bg-background/70 p-2.5"
+            >
+              <ProductThumb
+                image={product.image}
+                emoji={product.emoji}
+                tint={product.tint}
+                alt={product.name}
+                className="size-12 rounded-xl"
+                emojiClassName="text-xl"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-extrabold text-brand-deep">
+                  {product.name}
+                </p>
+                <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                  <Store className="size-3 text-primary" />
+                  <span className="truncate">{product.storeName}</span>
+                </p>
+                <p className="mt-1 text-[11px] font-semibold text-muted-foreground">
+                  {formatPrice(product.effectivePrice ?? product.price)} × {quantity}
+                </p>
+              </div>
+              <div className="flex flex-col items-end gap-1.5">
+                <span className="text-xs font-extrabold text-brand-deep">
+                  {formatPrice((product.effectivePrice ?? product.price) * quantity)}
+                </span>
+                {showRemove && (
+                  <button
+                    type="button"
+                    disabled={removing}
+                    onClick={() => {
+                      if (removing) return;
+                      removeFromCart(product.id);
+                    }}
+                    aria-label={`Remove ${product.name}`}
+                    className="text-muted-foreground transition-colors hover:text-rose-600 disabled:cursor-wait disabled:opacity-60"
+                  >
+                    {removing ? (
+                      <Loader2 className="size-3.5 animate-spin" />
+                    ) : (
+                      <Trash2 className="size-3.5" />
+                    )}
+                  </button>
+                )}
+              </div>
+            </li>
+          );
+        })}
       </ul>
 
       {/* Coupon code */}

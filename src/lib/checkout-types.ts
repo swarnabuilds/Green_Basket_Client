@@ -1,10 +1,11 @@
 import type { DeliveryInfo, Order } from "@/lib/order-types";
 
-export type CheckoutPaymentMethod = "cod" | "stripe";
+export type CheckoutPaymentMethod = "cod" | "stripe" | "bkash";
 
 export type PaymentMethodsConfig = {
   cod: boolean;
   stripe: boolean;
+  bkash: boolean;
 };
 
 export type CheckoutCartItem = {

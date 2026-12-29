@@ -6,16 +6,19 @@ import {
   clearServerWishlist,
   fetchWishlist,
   removeWishlistProduct,
-  saveWishlist,
 } from "@/lib/wishlist-api";
 
-const STORAGE_KEY = "greenbasket-wishlist-v1";
+export type WishlistSyncStatus = "idle" | "loading" | "ready" | "error";
+
 const EMPTY: string[] = [];
+const EMPTY_PENDING: string[] = [];
 
 let snapshot: string[] = EMPTY;
-let initialized = false;
-let version = 0;
+let pendingIds: string[] = EMPTY_PENDING;
+let status: WishlistSyncStatus = "idle";
+let errorMessage: string | null = null;
 let activeUserId: string | null = null;
+let version = 0;
 let syncErrorHandler: ((error: unknown) => void) | null = null;
 const listeners = new Set<() => void>();
 
@@ -33,30 +36,6 @@ function sanitize(value: unknown): string[] {
   return next;
 }
 
-function readStorage(): string[] {
-  if (typeof window === "undefined") return EMPTY;
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    return raw ? sanitize(JSON.parse(raw)) : EMPTY;
-  } catch {
-    return EMPTY;
-  }
-}
-
-function persist(next: string[]) {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-  } catch {
-    // Keep in-memory state when storage is unavailable.
-  }
-}
-
-function ensureInitialized() {
-  if (initialized || typeof window === "undefined") return;
-  initialized = true;
-  snapshot = readStorage();
-}
-
 function emit() {
   for (const listener of listeners) listener();
 }
@@ -64,23 +43,23 @@ function emit() {
 function commit(next: string[]) {
   snapshot = next;
   version += 1;
-  persist(next);
   emit();
 }
 
+function setPending(ids: string[], pending: boolean) {
+  if (ids.length === 0) return;
+  if (pending) {
+    pendingIds = Array.from(new Set([...pendingIds, ...ids]));
+  } else {
+    const clear = new Set(ids);
+    pendingIds = pendingIds.filter((id) => !clear.has(id));
+  }
+}
+
 function subscribe(listener: () => void) {
-  ensureInitialized();
   listeners.add(listener);
-  const onStorage = (event: StorageEvent) => {
-    if (event.key !== STORAGE_KEY) return;
-    snapshot = readStorage();
-    version += 1;
-    emit();
-  };
-  window.addEventListener("storage", onStorage);
   return () => {
     listeners.delete(listener);
-    window.removeEventListener("storage", onStorage);
   };
 }
 
@@ -93,135 +72,215 @@ function getServerSnapshot() {
 }
 
 /**
- * Mirrors an optimistic local change to the backend when signed in.
- * On failure, rolls back the local change if nothing else changed since.
+ * Applies an optimistic wishlist change and mirrors it to MongoDB Atlas.
+ * On failure the previous list is restored and the error is reported.
  */
 function syncMutation(
   previous: string[],
   next: string[],
   run: () => Promise<string[]>,
 ) {
-  if (!activeUserId) return;
+  const previousSet = new Set(previous);
+  const nextSet = new Set(next);
+  const changedIds = Array.from(new Set([...previous, ...next])).filter(
+    (id) => previousSet.has(id) !== nextSet.has(id),
+  );
+  const ownerUserId = activeUserId;
+
+  setPending(changedIds, true);
+  commit(next);
+  const mutationVersion = version;
 
   void run()
     .then((serverIds) => {
-      if (snapshot !== next) return;
-      const canonical = sanitize(serverIds);
-      const same =
-        canonical.length === next.length &&
-        canonical.every((id) => next.includes(id));
-      if (!same) commit(canonical);
+      if (ownerUserId !== activeUserId) return;
+      setPending(changedIds, false);
+      if (version !== mutationVersion || pendingIds.length > 0) {
+        emit();
+        return;
+      }
+      commit(sanitize(serverIds));
     })
     .catch((error) => {
-      if (snapshot === next) commit(previous);
+      if (ownerUserId !== activeUserId) return;
+      setPending(changedIds, false);
+      if (version === mutationVersion) {
+        commit(previous);
+      } else {
+        // Restore only the items changed by this failed mutation, leaving
+        // newer changes to other wishlist items untouched.
+        const changed = new Set(changedIds);
+        const kept = snapshot.filter((id) => !changed.has(id));
+        const restored = previous.filter((id) => changed.has(id));
+        commit([...kept, ...restored]);
+      }
       syncErrorHandler?.(error);
     });
 }
 
-export function toggleWishlist(productId: string) {
-  ensureInitialized();
+/** Clears local wishlist state (used on logout / account switch). */
+export function resetWishlist() {
+  activeUserId = null;
+  pendingIds = EMPTY_PENDING;
+  status = "idle";
+  errorMessage = null;
+  commit(EMPTY);
+}
+
+/**
+ * Toggles an item for the signed-in user. Returns the new saved state, or
+ * `null` when nobody is signed in (guests have no persisted wishlist).
+ */
+export function toggleWishlist(productId: string): boolean | null {
+  if (!activeUserId) return null;
+  // Ignore duplicate taps on the same heart while its request is in flight.
+  if (pendingIds.includes(productId)) return snapshot.includes(productId);
+
   const exists = snapshot.includes(productId);
   const previous = snapshot;
   const next = exists
     ? snapshot.filter((id) => id !== productId)
     : [...snapshot, productId];
-  commit(next);
+
   syncMutation(previous, next, () =>
     exists ? removeWishlistProduct(productId) : addWishlistProduct(productId),
   );
   return !exists;
 }
 
-export function addToWishlist(productId: string) {
-  ensureInitialized();
-  if (snapshot.includes(productId)) return false;
+export function addToWishlist(productId: string): boolean {
+  if (
+    !activeUserId ||
+    snapshot.includes(productId) ||
+    pendingIds.includes(productId)
+  ) {
+    return false;
+  }
+
   const previous = snapshot;
   const next = [...snapshot, productId];
-  commit(next);
   syncMutation(previous, next, () => addWishlistProduct(productId));
   return true;
 }
 
 export function removeFromWishlist(productId: string) {
-  ensureInitialized();
-  if (!snapshot.includes(productId)) return;
+  if (
+    !activeUserId ||
+    !snapshot.includes(productId) ||
+    pendingIds.includes(productId)
+  ) {
+    return;
+  }
+
   const previous = snapshot;
   const next = snapshot.filter((id) => id !== productId);
-  commit(next);
   syncMutation(previous, next, () => removeWishlistProduct(productId));
 }
 
 export function clearWishlist() {
-  ensureInitialized();
+  if (!activeUserId || pendingIds.length > 0) return;
+
   const previous = snapshot;
-  const next: string[] = [];
-  commit(next);
-  syncMutation(previous, next, () => clearServerWishlist());
+  syncMutation(previous, [], () => clearServerWishlist());
+}
+
+/** Re-fetches the signed-in user's wishlist (for "Try again" buttons). */
+export async function refreshWishlist() {
+  const userId = activeUserId;
+  if (!userId) return;
+
+  status = "loading";
+  errorMessage = null;
+  emit();
+  const startVersion = version;
+
+  try {
+    const ids = sanitize(await fetchWishlist());
+    if (activeUserId !== userId) return;
+    status = "ready";
+    errorMessage = null;
+    if (version === startVersion) {
+      snapshot = ids;
+      version += 1;
+    }
+    emit();
+  } catch (error) {
+    if (activeUserId !== userId) return;
+    status = "error";
+    errorMessage =
+      error instanceof Error ? error.message : "Could not load your wishlist.";
+    emit();
+  }
 }
 
 /**
- * Keeps the local wishlist in sync with the signed-in account's MongoDB record.
- * Guests continue to use localStorage; signing in merges guest picks into the
- * account once, while switching accounts loads only the new account's list.
+ * Loads ONLY the signed-in user's wishlist from Atlas whenever the account
+ * changes. Signing out or switching accounts clears all wishlist state and the
+ * cached session token immediately.
  */
 export function useWishlistSync(
   userId?: string | null,
   onSyncError?: (error: unknown) => void,
 ) {
   const errorRef = useRef(onSyncError);
-  const stateRef = useRef<{ previousUserId: string | null }>({
-    previousUserId: null,
-  });
+  const previousUserIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     errorRef.current = onSyncError;
   }, [onSyncError]);
 
   useEffect(() => {
-    activeUserId = userId ?? null;
+    const nextUserId = userId ?? null;
     syncErrorHandler = (error) => errorRef.current?.(error);
 
-    if (!userId) return;
+    if (previousUserIdRef.current !== nextUserId) {
+      previousUserIdRef.current = nextUserId;
+      activeUserId = nextUserId;
+      pendingIds = EMPTY_PENDING;
+      errorMessage = null;
+      commit(EMPTY);
+    }
+
+    if (!nextUserId) {
+      status = "idle";
+      emit();
+      return;
+    }
+
+    activeUserId = nextUserId;
+    status = "loading";
+    errorMessage = null;
+    emit();
 
     const controller = new AbortController();
     let cancelled = false;
     const startVersion = version;
-    const previousUserId = stateRef.current.previousUserId;
-    stateRef.current.previousUserId = userId;
 
-    (async () => {
-      const serverIds = await fetchWishlist(controller.signal);
-      if (cancelled) return;
-
-      const localIds = snapshot;
-      const shouldMerge = previousUserId === null && localIds.length > 0;
-      const merged = shouldMerge
-        ? sanitize([...serverIds, ...localIds])
-        : serverIds;
-
-      if (version !== startVersion) {
-        // A click happened while the initial fetch was in flight; those
-        // mutations already synced to the backend, so preserve local state.
-        if (shouldMerge) {
-          const latest = sanitize([...snapshot, ...serverIds]);
-          if (latest.length !== snapshot.length) commit(latest);
+    fetchWishlist(controller.signal)
+      .then((serverIds) => {
+        if (cancelled || activeUserId !== nextUserId) return;
+        const clean = sanitize(serverIds);
+        if (version === startVersion) {
+          snapshot = clean;
+          version += 1;
         }
-        return;
-      }
-
-      if (shouldMerge && (merged.length !== serverIds.length || merged.some((id) => !serverIds.includes(id)))) {
-        const saved = await saveWishlist(merged);
-        if (cancelled) return;
-        commit(saved);
-      } else {
-        commit(merged);
-      }
-    })().catch((error) => {
-      if (cancelled || (error instanceof DOMException && error.name === "AbortError")) {
-        return;
-      }
-      errorRef.current?.(error);
-    });
+        status = "ready";
+        errorMessage = null;
+        emit();
+      })
+      .catch((error) => {
+        if (cancelled || activeUserId !== nextUserId) return;
+        if (error instanceof DOMException && error.name === "AbortError") {
+          return;
+        }
+        status = "error";
+        errorMessage =
+          error instanceof Error
+            ? error.message
+            : "We could not load your wishlist right now.";
+        emit();
+        errorRef.current?.(error);
+      });
 
     return () => {
       cancelled = true;
@@ -240,4 +299,28 @@ export function useWishlistCount() {
 
 export function useIsWishlisted(productId: string) {
   return useWishlist().includes(productId);
+}
+
+export function useWishlistStatus(): WishlistSyncStatus {
+  return useSyncExternalStore(
+    subscribe,
+    () => status,
+    () => "idle" as const,
+  );
+}
+
+export function useWishlistError(): string | null {
+  return useSyncExternalStore(
+    subscribe,
+    () => errorMessage,
+    () => null,
+  );
+}
+
+export function usePendingWishlistIds(): string[] {
+  return useSyncExternalStore(
+    subscribe,
+    () => pendingIds,
+    () => EMPTY_PENDING,
+  );
 }

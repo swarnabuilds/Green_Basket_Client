@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AnimatePresence,
   motion,
@@ -35,7 +36,9 @@ export function ProductCard({
   className?: string;
 }) {
   const { toast } = useToast();
+  const router = useRouter();
   const reduce = useReducedMotion();
+  const productNextPath = `/product/${encodeURIComponent(product.id)}`;
   const [added, setAdded] = useState(false);
   const [burst, setBurst] = useState(0);
   const saved = useIsWishlisted(product.id);
@@ -95,7 +98,15 @@ export function ProductCard({
 
   const handleAdd = () => {
     if (outOfStock) return;
-    addToCart(product.id);
+    if (!addToCart(product.id)) {
+      toast({
+        variant: "info",
+        title: "Sign in to add items",
+        description: "Sign in to keep your cart saved to your account.",
+      });
+      router.push(`/login?next=${encodeURIComponent(productNextPath)}`);
+      return;
+    }
     setAdded(true);
     setBurst((value) => value + 1);
     toast({
@@ -106,6 +117,26 @@ export function ProductCard({
 
     if (timerRef.current) window.clearTimeout(timerRef.current);
     timerRef.current = window.setTimeout(() => setAdded(false), 1500);
+  };
+
+  const handleToggleWishlist = () => {
+    const nextSaved = toggleWishlist(product.id);
+    if (nextSaved === null) {
+      toast({
+        variant: "info",
+        title: "Sign in to save items",
+        description: "Sign in to keep a wishlist saved to your account.",
+      });
+      router.push(`/login?next=${encodeURIComponent(productNextPath)}`);
+      return;
+    }
+    toast({
+      variant: nextSaved ? "success" : "info",
+      title: nextSaved ? "Saved to wishlist" : "Removed from wishlist",
+      description: nextSaved
+        ? `${product.name} was added to your wishlist.`
+        : `${product.name} was removed from your wishlist.`,
+    });
   };
 
   return (
@@ -200,16 +231,7 @@ export function ProductCard({
           {/* Favorite */}
           <motion.button
             type="button"
-            onClick={() => {
-              const nextSaved = toggleWishlist(product.id);
-              toast({
-                variant: nextSaved ? "success" : "info",
-                title: nextSaved ? "Saved to wishlist" : "Removed from wishlist",
-                description: nextSaved
-                  ? `${product.name} was added to your wishlist.`
-                  : `${product.name} was removed from your wishlist.`,
-              });
-            }}
+            onClick={handleToggleWishlist}
             aria-label={
               saved
                 ? `Remove ${product.name} from wishlist`

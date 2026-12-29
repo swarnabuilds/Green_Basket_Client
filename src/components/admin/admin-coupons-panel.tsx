@@ -86,11 +86,11 @@ export function AdminCouponsPanel() {
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [togglingIds, setTogglingIds] = useState<string[]>([]);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const load = useCallback((signal: AbortSignal) => getAdminCoupons(signal), []);
-  const { data, error, loading, refetch } = useAsyncData(
+  const { data, error, loading, refetch, setData } = useAsyncData(
     load,
     "We could not load discount coupons.",
   );
@@ -151,14 +151,23 @@ export function AdminCouponsPanel() {
 
     setSaving(true);
     try {
-      await createAdminCoupon(payload);
+      const result = await createAdminCoupon(payload);
       setForm(EMPTY_FORM);
+      // Add the server-confirmed coupon immediately without clearing the list
+      // or waiting for a full refetch.
+      setData((previous) => ({
+        coupons: [
+          result.coupon,
+          ...(previous?.coupons ?? []).filter(
+            (coupon) => coupon.id !== result.coupon.id,
+          ),
+        ],
+      }));
       toast({
         variant: "success",
         title: "Coupon created",
         description: `${code} is ready for customers at checkout.`,
       });
-      refetch();
     } catch (err) {
       const message = getErrorMessage(err, "We could not create this coupon.");
       setFormError(message);
@@ -169,23 +178,59 @@ export function AdminCouponsPanel() {
   };
 
   const handleToggleActive = async (coupon: Coupon) => {
-    setTogglingId(coupon.id);
+    if (togglingIds.includes(coupon.id)) return;
+    const previousActive = coupon.active;
+    const nextActive = !previousActive;
+
+    setTogglingIds((current) => [...current, coupon.id]);
+    // Update only this coupon optimistically; roll it back on failure.
+    setData((previous) =>
+      previous
+        ? {
+            coupons: previous.coupons.map((item) =>
+              item.id === coupon.id ? { ...item, active: nextActive } : item,
+            ),
+          }
+        : previous,
+    );
+
     try {
-      await updateAdminCoupon(coupon.id, { active: !coupon.active });
+      const result = await updateAdminCoupon(coupon.id, { active: nextActive });
+      if (result.coupon) {
+        setData((previous) =>
+          previous
+            ? {
+                coupons: previous.coupons.map((item) =>
+                  item.id === coupon.id ? result.coupon : item,
+                ),
+              }
+            : previous,
+        );
+      }
       toast({
         variant: "success",
-        title: coupon.active ? "Coupon deactivated" : "Coupon activated",
+        title: previousActive ? "Coupon deactivated" : "Coupon activated",
         description: `${coupon.code} has been updated.`,
       });
-      refetch();
     } catch (err) {
+      setData((previous) =>
+        previous
+          ? {
+              coupons: previous.coupons.map((item) =>
+                item.id === coupon.id
+                  ? { ...item, active: previousActive }
+                  : item,
+              ),
+            }
+          : previous,
+      );
       toast({
         variant: "error",
         title: "Update failed",
         description: getErrorMessage(err, "We could not update this coupon."),
       });
     } finally {
-      setTogglingId(null);
+      setTogglingIds((current) => current.filter((id) => id !== coupon.id));
     }
   };
 
@@ -524,16 +569,17 @@ export function AdminCouponsPanel() {
                         </button>
                         <button
                           type="button"
-                          disabled={togglingId === coupon.id}
+                          disabled={togglingIds.includes(coupon.id)}
                           onClick={() => handleToggleActive(coupon)}
+                          aria-busy={togglingIds.includes(coupon.id)}
                           className={cn(
-                            "inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-bold transition-colors disabled:opacity-60",
+                            "inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-bold transition-colors disabled:cursor-wait disabled:opacity-60",
                             coupon.active
                               ? "border border-border bg-background text-muted-foreground hover:bg-secondary"
                               : "bg-brand-deep text-white hover:bg-primary",
                           )}
                         >
-                          {togglingId === coupon.id ? (
+                          {togglingIds.includes(coupon.id) ? (
                             <Loader2 className="size-3.5 animate-spin" />
                           ) : (
                             <ShieldCheck className="size-3.5" />

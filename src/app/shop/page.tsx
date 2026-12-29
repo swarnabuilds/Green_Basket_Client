@@ -1,5 +1,8 @@
 "use client";
 
+/* eslint-disable @next/next/no-img-element -- Marketplace photography is
+   streamed directly from the image CDN to keep the hero crisp and fast. */
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
@@ -22,7 +25,6 @@ import {
   SlidersHorizontal,
   Sparkles,
   Star,
-  Store,
   Truck,
   WifiOff,
   X,
@@ -44,6 +46,11 @@ import { cn } from "@/lib/utils";
 const SAMPLE_PRODUCTS = products;
 const EMPTY_PRODUCTS: Product[] = [];
 
+/** Builds a sized, auto-formatted Unsplash URL for a given photo id. */
+function unsplashPhoto(id: string, width: number) {
+  return `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${width}&q=80`;
+}
+
 const categoryLookup = new Map(
   categories.map((category) => [category.name, category]),
 );
@@ -52,7 +59,11 @@ const DEFAULT_CATEGORY_META = {
   emoji: "🛒",
   tint: "from-emerald-100 via-lime-50 to-teal-100",
   description: "Fresh finds from our local stores.",
+  tagline: "Local picks",
+  image: unsplashPhoto("1542838132-92c53300491e", 700),
 };
+
+const ALL_CATEGORY_IMAGE = unsplashPhoto("1488459716781-31db52582fe9", 700);
 
 function getCategoryMeta(name: string) {
   const known = categoryLookup.get(name);
@@ -475,6 +486,8 @@ export default function ShopPage() {
           emoji: "🧺",
           tint: "from-emerald-100 via-lime-50 to-teal-100",
           description: "The whole market in one basket",
+          tagline: "Everything",
+          image: ALL_CATEGORY_IMAGE,
           count: 0,
         },
       ];
@@ -496,6 +509,8 @@ export default function ShopPage() {
         emoji: "🧺",
         tint: "from-emerald-100 via-lime-50 to-teal-100",
         description: "The whole market in one basket",
+        tagline: "Everything",
+        image: ALL_CATEGORY_IMAGE,
         count: facets.summary.totalProducts,
       },
       ...[...knownNames, ...extraNames].map((name) => ({
@@ -648,52 +663,94 @@ export default function ShopPage() {
 
   const pulseStats = [
     {
-      icon: ShoppingBasket,
       label: "Fresh picks",
       value: stats.products,
-      tone: "bg-lime-300/15 text-lime-200",
+      image: unsplashPhoto("1523049673857-eb18f1d7b578", 500),
     },
     {
-      icon: Store,
       label: "Local stores",
       value: stats.stores,
-      tone: "bg-amber-300/15 text-amber-200",
+      image: unsplashPhoto("1488459716781-31db52582fe9", 500),
     },
     {
-      icon: BadgePercent,
       label: "Deals today",
       value: stats.deals,
-      tone: "bg-rose-300/15 text-rose-200",
+      image: unsplashPhoto("1592924357228-91a4daadcfea", 500),
     },
   ];
 
   return (
     <div className="relative pb-16 sm:pb-20 lg:pb-24">
       {/* ================================ Hero ================================ */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-[#05251b] via-[#0b3a29] to-[#10543a] text-white">
+      <section className="relative overflow-hidden bg-[#041f16] text-white">
         <div aria-hidden className="pointer-events-none absolute inset-0">
-          <div className="bg-dot-pattern absolute inset-0 opacity-50" />
+          {/* Full-bleed market photography for depth */}
+          <img
+            src={unsplashPhoto("1542838132-92c53300491e", 1800)}
+            alt=""
+            loading="eager"
+            decoding="async"
+            className="absolute inset-0 size-full object-cover opacity-45"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#031a12]/95 via-[#031a12]/85 to-[#052a1d]/65" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#031a12] via-[#031a12]/25 to-[#031a12]/70" />
+          <div className="bg-dot-pattern absolute inset-0 opacity-30" />
           <div className="absolute -left-24 -top-28 size-96 rounded-full bg-lime-400/20 blur-3xl" />
           <div className="absolute -bottom-36 right-1/4 size-[28rem] rounded-full bg-teal-400/20 blur-3xl" />
           <div className="absolute right-[-8rem] top-[-6rem] size-80 rounded-full bg-emerald-300/15 blur-3xl" />
+
+          {/* Floating photo moments in place of emoji tiles */}
           <div className="absolute left-1/2 top-8 hidden -translate-x-1/2 xl:block">
             <Floating y={12} rotate={6} duration={5.5}>
-              <div className="rotate-6 rounded-2xl border border-white/10 bg-white/10 p-3 text-3xl shadow-2xl backdrop-blur-md">
-                🥬
+              <div className="w-24 rotate-6 rounded-2xl border border-white/20 bg-white/10 p-1.5 pb-2.5 shadow-2xl backdrop-blur-md">
+                <span className="block h-16 overflow-hidden rounded-xl">
+                  <img
+                    src={unsplashPhoto("1523049673857-eb18f1d7b578", 360)}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    className="size-full object-cover"
+                  />
+                </span>
+                <span className="mt-1.5 block text-center text-[8px] font-extrabold uppercase tracking-[0.14em] text-white/90">
+                  Farm fresh
+                </span>
               </div>
             </Floating>
           </div>
           <div className="absolute bottom-24 left-[44%] hidden lg:block">
             <Floating y={10} rotate={-8} duration={6.2} delay={0.4}>
-              <div className="-rotate-12 rounded-2xl border border-white/10 bg-white/10 p-3 text-3xl shadow-2xl backdrop-blur-md">
-                🍓
+              <div className="w-24 -rotate-12 rounded-2xl border border-white/20 bg-white/10 p-1.5 pb-2.5 shadow-2xl backdrop-blur-md">
+                <span className="block h-16 overflow-hidden rounded-xl">
+                  <img
+                    src={unsplashPhoto("1464965911861-746a04b4bca6", 360)}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    className="size-full object-cover"
+                  />
+                </span>
+                <span className="mt-1.5 block text-center text-[8px] font-extrabold uppercase tracking-[0.14em] text-white/90">
+                  Peak season
+                </span>
               </div>
             </Floating>
           </div>
           <div className="absolute right-[42%] top-28 hidden 2xl:block">
             <Floating y={9} rotate={9} duration={5.8} delay={0.8}>
-              <div className="rotate-12 rounded-2xl border border-white/10 bg-white/10 p-2.5 text-2xl shadow-2xl backdrop-blur-md">
-                🥑
+              <div className="w-20 rotate-12 rounded-2xl border border-white/20 bg-white/10 p-1.5 pb-2.5 shadow-2xl backdrop-blur-md">
+                <span className="block h-14 overflow-hidden rounded-xl">
+                  <img
+                    src={unsplashPhoto("1587049352851-8d4e89133924", 360)}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    className="size-full object-cover"
+                  />
+                </span>
+                <span className="mt-1.5 block text-center text-[8px] font-extrabold uppercase tracking-[0.14em] text-white/90">
+                  Local pantry
+                </span>
               </div>
             </Floating>
           </div>
@@ -799,7 +856,7 @@ export default function ShopPage() {
               </div>
 
               <div className="relative mt-5 grid grid-cols-3 gap-2.5">
-                {pulseStats.map(({ icon: Icon, label, value, tone }, index) => (
+                {pulseStats.map(({ image, label, value }, index) => (
                   <motion.div
                     key={label}
                     initial={{ opacity: 0, y: 18, scale: 0.94 }}
@@ -810,16 +867,23 @@ export default function ShopPage() {
                       damping: 22,
                       delay: 0.22 + index * 0.08,
                     }}
-                    className="rounded-2xl border border-white/10 bg-emerald-950/25 p-3 backdrop-blur-sm sm:p-3.5"
+                    className="group relative isolate flex min-h-[118px] flex-col justify-end overflow-hidden rounded-2xl border border-white/15 bg-emerald-950/40 p-3 shadow-lg shadow-emerald-950/25 sm:min-h-[132px] sm:p-3.5"
                   >
+                    <img
+                      src={image}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      className="absolute inset-0 -z-10 size-full object-cover opacity-75 transition-transform duration-700 ease-out group-hover:scale-110"
+                    />
                     <span
-                      className={cn(
-                        "grid size-8 place-items-center rounded-xl",
-                        tone,
-                      )}
-                    >
-                      <Icon className="size-4" />
-                    </span>
+                      aria-hidden
+                      className="absolute inset-0 -z-10 bg-gradient-to-t from-[#031a12] via-[#031a12]/55 to-[#031a12]/5"
+                    />
+                    <span
+                      aria-hidden
+                      className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_80%_0%,rgba(190,242,100,0.28),transparent_55%)] opacity-0 transition-opacity duration-500 group-hover:opacity-100"
+                    />
                     <AnimatePresence mode="popLayout" initial={false}>
                       <motion.p
                         key={showPlaceholders ? "loading" : value}
@@ -831,12 +895,12 @@ export default function ShopPage() {
                           stiffness: 380,
                           damping: 22,
                         }}
-                        className="mt-3 text-2xl font-extrabold leading-none tracking-tight tabular-nums sm:text-[1.7rem]"
+                        className="text-2xl font-extrabold leading-none tracking-tight text-white tabular-nums sm:text-[1.7rem]"
                       >
                         {showPlaceholders ? "—" : value}
                       </motion.p>
                     </AnimatePresence>
-                    <p className="mt-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-white/55">
+                    <p className="mt-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-white/80">
                       {label}
                     </p>
                   </motion.div>
@@ -895,19 +959,31 @@ export default function ShopPage() {
                       whileTap={{ scale: 0.96 }}
                       transition={{ type: "spring", stiffness: 420, damping: 24 }}
                       className={cn(
-                        "flex shrink-0 items-center gap-2.5 rounded-2xl border px-3 py-2 text-left transition-colors duration-200",
+                        "group flex shrink-0 items-center gap-2.5 rounded-2xl border px-3 py-2 text-left transition-colors duration-200",
                         isActive
                           ? "border-brand-deep bg-brand-deep text-white shadow-lg shadow-emerald-950/20"
                           : "border-border/70 bg-background/70 text-brand-deep hover:border-primary/35 hover:bg-secondary/60 hover:shadow-sm",
                       )}
                     >
-                      <span
-                        className={cn(
-                          "grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br text-lg shadow-sm",
-                          filter.tint,
+                      <span className="relative size-10 shrink-0 overflow-hidden rounded-xl shadow-sm ring-1 ring-black/5">
+                        {filter.image ? (
+                          <img
+                            src={filter.image}
+                            alt=""
+                            loading="lazy"
+                            decoding="async"
+                            className="size-full object-cover transition-transform duration-500 group-hover:scale-110"
+                          />
+                        ) : (
+                          <span
+                            className={cn(
+                              "grid size-full place-items-center bg-gradient-to-br text-lg",
+                              filter.tint,
+                            )}
+                          >
+                            {filter.emoji}
+                          </span>
                         )}
-                      >
-                        {filter.emoji}
                       </span>
                       <span className="min-w-0">
                         <span className="block max-w-40 truncate text-xs font-extrabold sm:max-w-none">

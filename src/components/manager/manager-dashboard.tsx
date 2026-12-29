@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
+import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowRight,
   CalendarDays,
@@ -307,10 +308,12 @@ function OverviewLowStock({
 
 function StoreProductCard({
   product,
+  pending = false,
   onEdit,
   onDelete,
 }: {
   product: ApiProduct;
+  pending?: boolean;
   onEdit: () => void;
   onDelete: () => void;
 }) {
@@ -318,7 +321,18 @@ function StoreProductCard({
   const discounted = effectivePrice < product.price;
 
   return (
-    <article className="animate-fade-up group flex h-full flex-col overflow-hidden rounded-3xl border border-border/70 bg-card p-3 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-primary/25 hover:shadow-xl hover:shadow-emerald-950/10">
+    <motion.article
+      layout
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.96 }}
+      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+      aria-busy={pending}
+      className={cn(
+        "group flex h-full flex-col overflow-hidden rounded-3xl border border-border/70 bg-card p-3 shadow-sm transition-[border-color,box-shadow] duration-300 hover:border-primary/25 hover:shadow-xl hover:shadow-emerald-950/10",
+        pending && "pointer-events-none opacity-70",
+      )}
+    >
       <div className="relative overflow-hidden rounded-2xl">
         <ProductThumb
           image={product.image}
@@ -374,23 +388,33 @@ function StoreProductCard({
         <div className="mt-4 grid grid-cols-2 gap-2 border-t border-border/60 pt-3">
           <button
             type="button"
+            disabled={pending}
             onClick={onEdit}
-            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-border bg-background text-xs font-bold text-brand-deep transition-colors hover:border-primary/30 hover:bg-secondary"
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-border bg-background text-xs font-bold text-brand-deep transition-colors hover:border-primary/30 hover:bg-secondary disabled:cursor-wait disabled:opacity-60"
           >
-            <Pencil className="size-3.5" />
+            {pending ? (
+              <Spinner className="size-3.5" />
+            ) : (
+              <Pencil className="size-3.5" />
+            )}
             Edit
           </button>
           <button
             type="button"
+            disabled={pending}
             onClick={onDelete}
-            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-rose-500/10 text-xs font-bold text-rose-600 transition-colors hover:bg-rose-500/15"
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-rose-500/10 text-xs font-bold text-rose-600 transition-colors hover:bg-rose-500/15 disabled:cursor-wait disabled:opacity-60"
           >
-            <Trash2 className="size-3.5" />
-            Delete
+            {pending ? (
+              <Spinner className="size-3.5" />
+            ) : (
+              <Trash2 className="size-3.5" />
+            )}
+            {pending ? "Working…" : "Delete"}
           </button>
         </div>
       </div>
-    </article>
+    </motion.article>
   );
 }
 
@@ -567,6 +591,7 @@ export function ManagerDashboard({
     null,
   );
   const [deleting, setDeleting] = useState(false);
+  const [pendingProductIds, setPendingProductIds] = useState<string[]>([]);
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
   const [addFormKey, setAddFormKey] = useState(0);
 
@@ -616,7 +641,6 @@ export function ManagerDashboard({
     "Your store";
 
   const refreshOverview = overviewQuery.refresh;
-  const refreshStore = storeQuery.refresh;
 
   const orders = ordersData?.orders ?? NO_ORDERS;
 
@@ -775,43 +799,130 @@ export function ManagerDashboard({
 
   /* ----------------------------- Mutations ------------------------------- */
 
+  const markProductPending = useCallback((productId: string, pending: boolean) => {
+    setPendingProductIds((current) =>
+      pending
+        ? current.includes(productId)
+          ? current
+          : [...current, productId]
+        : current.filter((id) => id !== productId),
+    );
+  }, []);
+
   const handleCreateProduct = async (values: ProductInput) => {
     const result = await createManagerProduct(values);
+    storeQuery.setData((previous) =>
+      previous
+        ? {
+            ...previous,
+            products: [
+              result.product,
+              ...previous.products.filter(
+                (product) => product.id !== result.product.id,
+              ),
+            ],
+          }
+        : previous,
+    );
     toast({
       variant: "success",
       title: "Product added",
       description: `${result.product.name} is now live in ${storeName}.`,
     });
     setAddFormKey((value) => value + 1);
-    refreshStore();
     refreshOverview();
   };
 
   const handleUpdateProduct = async (values: ProductInput) => {
     if (!editingProduct) return;
-    const result = await updateManagerProduct(editingProduct.id, values);
-    toast({
-      variant: "success",
-      title: "Product updated",
-      description: result.message,
-    });
-    setEditingProduct(null);
-    refreshStore();
-    refreshOverview();
+    const productId = editingProduct.id;
+    const previousProduct =
+      storeData?.products.find((product) => product.id === productId) ??
+      editingProduct;
+    const optimisticProduct: ApiProduct = {
+      ...previousProduct,
+      ...values,
+      effectivePrice:
+        values.discountedPrice !== null &&
+        values.discountedPrice < values.price
+          ? values.discountedPrice
+          : values.price,
+      updatedAt: new Date().toISOString(),
+    };
+
+    // Show the edited listing immediately while the request is in flight.
+    markProductPending(productId, true);
+    storeQuery.setData((previous) =>
+      previous
+        ? {
+            ...previous,
+            products: previous.products.map((product) =>
+              product.id === productId ? optimisticProduct : product,
+            ),
+          }
+        : previous,
+    );
+
+    try {
+      const result = await updateManagerProduct(productId, values);
+      storeQuery.setData((previous) =>
+        previous
+          ? {
+              ...previous,
+              products: previous.products.map((product) =>
+                product.id === productId ? result.product : product,
+              ),
+            }
+          : previous,
+      );
+      toast({
+        variant: "success",
+        title: "Product updated",
+        description: result.message,
+      });
+      setEditingProduct(null);
+      refreshOverview();
+    } catch (error) {
+      // Roll back only this product, keeping the rest of the list rendered.
+      storeQuery.setData((previous) =>
+        previous
+          ? {
+              ...previous,
+              products: previous.products.map((product) =>
+                product.id === productId ? previousProduct : product,
+              ),
+            }
+          : previous,
+      );
+      throw error;
+    } finally {
+      markProductPending(productId, false);
+    }
   };
 
   const handleDeleteProduct = async () => {
-    if (!deletingProduct) return;
+    if (!deletingProduct || deleting) return;
+    const target = deletingProduct;
     setDeleting(true);
+    markProductPending(target.id, true);
     try {
-      const result = await deleteManagerProduct(deletingProduct.id);
+      const result = await deleteManagerProduct(target.id);
+      storeQuery.setData((previous) =>
+        previous
+          ? {
+              ...previous,
+              products: previous.products.filter(
+                (product) => product.id !== target.id,
+              ),
+            }
+          : previous,
+      );
+      setDeletingProduct(null);
       toast({
         variant: "success",
         title: "Product deleted",
         description: result.message,
       });
-      setDeletingProduct(null);
-      refreshStore();
       refreshOverview();
     } catch (error) {
       toast({
@@ -824,6 +935,7 @@ export function ManagerDashboard({
       });
     } finally {
       setDeleting(false);
+      markProductPending(target.id, false);
     }
   };
 
@@ -890,6 +1002,7 @@ export function ManagerDashboard({
           userImage={user.image}
           roleLabel="Store Manager"
           storeName={storeName}
+          image="https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=1800&q=80"
           actions={
             <>
               <button
@@ -934,7 +1047,7 @@ export function ManagerDashboard({
                       <Skeleton className="h-80" />
                     </div>
                   </div>
-                ) : overviewQuery.error ? (
+                ) : overviewQuery.error && !overview ? (
                   <ErrorState
                     eyebrow="Overview unavailable"
                     title="Could not load store insights"
@@ -1100,7 +1213,7 @@ export function ManagerDashboard({
                       ))}
                     </div>
                   </div>
-                ) : storeQuery.error ? (
+                ) : storeQuery.error && !storeData ? (
                   <ErrorState
                     eyebrow="Inventory unavailable"
                     title="Could not load your store products"
@@ -1206,16 +1319,22 @@ export function ManagerDashboard({
                         />
                       )
                     ) : (
-                      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-                        {filteredStoreProducts.map((product) => (
-                          <StoreProductCard
-                            key={product.id}
-                            product={product}
-                            onEdit={() => setEditingProduct(product)}
-                            onDelete={() => setDeletingProduct(product)}
-                          />
-                        ))}
-                      </div>
+                      <motion.div
+                        layout
+                        className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3"
+                      >
+                        <AnimatePresence mode="popLayout" initial={false}>
+                          {filteredStoreProducts.map((product) => (
+                            <StoreProductCard
+                              key={product.id}
+                              product={product}
+                              pending={pendingProductIds.includes(product.id)}
+                              onEdit={() => setEditingProduct(product)}
+                              onDelete={() => setDeletingProduct(product)}
+                            />
+                          ))}
+                        </AnimatePresence>
+                      </motion.div>
                     )}
                   </div>
                 ) : null)}
@@ -1302,7 +1421,7 @@ export function ManagerDashboard({
                     <ListSkeleton rows={3} />
                     <ListSkeleton rows={3} />
                   </div>
-                ) : ordersQuery.error ? (
+                ) : ordersQuery.error && !ordersData ? (
                   <ErrorState
                     eyebrow="Order queue unavailable"
                     title="Could not load store orders"
@@ -1430,7 +1549,7 @@ export function ManagerDashboard({
                     <Skeleton className="h-[26rem]" />
                     <Skeleton className="h-[26rem]" />
                   </div>
-                ) : profileQuery.error ? (
+                ) : profileQuery.error && !profileData ? (
                   <ErrorState
                     eyebrow="Profile unavailable"
                     title="Could not load your manager profile"

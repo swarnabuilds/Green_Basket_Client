@@ -25,11 +25,13 @@ import {
 import type { DeliveryInfo } from "@/lib/order-types";
 import { useCheckoutCoupon } from "@/lib/use-checkout-coupon";
 import { useCartProducts } from "@/lib/use-cart-products";
+import { useCartStatus } from "@/lib/cart-store";
 import { authClient } from "@/lib/auth-client";
 
 export default function CheckoutPage() {
   const router = useRouter();
   const { data: session, isPending: sessionPending } = authClient.useSession();
+  const cartStatus = useCartStatus();
   const { entries, loading, error: cartError, hydrated } = useCartProducts();
   const initialDelivery = useSavedDelivery();
   const [submitting, setSubmitting] = useState(false);
@@ -66,7 +68,14 @@ export default function CheckoutPage() {
     router.push("/checkout/payment");
   };
 
-  if (sessionPending || !session?.user || !hydrated || loading) {
+  if (
+    sessionPending ||
+    !session?.user ||
+    !hydrated ||
+    loading ||
+    cartStatus === "idle" ||
+    cartStatus === "loading"
+  ) {
     return (
       <CheckoutLoadingCard
         label="Preparing checkout…"
@@ -144,7 +153,7 @@ export default function CheckoutPage() {
                   </span>
                   <div>
                     <p className="text-xs font-extrabold text-brand-deep">
-                      Cash on Delivery or Card (Stripe)
+                      Cash on Delivery, Card (Stripe) or bKash
                     </p>
                     <p className="text-[11px] text-muted-foreground">
                       Choose your payment method on the next step. You never pay
@@ -170,7 +179,7 @@ export default function CheckoutPage() {
               />
               <div className="flex items-center justify-center gap-2 text-[11px] font-semibold text-muted-foreground">
                 <CreditCard className="size-3.5 text-primary" />
-                Cash on Delivery · Stripe
+                Cash on Delivery · Stripe · bKash
               </div>
             </div>
           </div>
