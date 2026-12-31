@@ -24,7 +24,7 @@ export function AuthShell({
         <div className="absolute -right-20 bottom-0 size-96 rounded-full bg-emerald-300/25 blur-3xl animate-blob [animation-delay:2s]" />
       </div>
 
-      <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:gap-14 lg:px-8 lg:py-16">
+      <div className="mx-auto grid max-w-7xl gap-6 px-4 py-8 sm:px-6 sm:py-10 lg:grid-cols-[1.05fr_1fr] lg:gap-14 lg:px-8 lg:py-16">
         <motion.aside
           initial={{ opacity: 0, x: -26, scale: 0.985 }}
           animate={{ opacity: 1, x: 0, scale: 1 }}
@@ -125,7 +125,7 @@ export function AuthShell({
               delay: 0.08,
               ease: [0.22, 1, 0.36, 1],
             }}
-            className="w-full max-w-md rounded-[2rem] border border-border/70 bg-card p-6 shadow-xl shadow-emerald-950/5 sm:p-8"
+            className="w-full max-w-md rounded-[2rem] border border-border/70 bg-card/95 p-6 shadow-xl shadow-emerald-950/5 backdrop-blur sm:p-8"
           >
             <h1 className="text-3xl font-extrabold tracking-tight text-brand-deep sm:text-4xl">
               {title}

@@ -58,6 +58,9 @@ export type Order = {
   subtotal: number;
   deliveryFee: number;
   total: number;
+  currency?: string;
+  paymentCurrency?: string;
+  paymentAmount?: number;
   status: OrderStatus;
   paymentStatus: PaymentStatus;
   paymentMethod: string;

@@ -171,10 +171,22 @@ export function CheckoutCallback({
   const isCancelled =
     order.status === "cancelled" || order.paymentStatus === "failed";
   const codPlaced = outcome === "success" && isCod && !isCancelled && !isPaid;
-  const isSuccess = outcome === "success" && (isPaid || codPlaced);
+  // If the server verified the order is actually paid (for example bKash/Stripe
+  // confirmed after the customer landed on a cancel/fail URL), celebrate that.
+  const isSuccess = isPaid || codPlaced;
+  const notSuccessTone =
+    outcome === "success" || isPaid ? "warning" : settings.tone;
 
-  const cardTone = isSuccess ? "success" : outcome === "success" ? "warning" : settings.tone;
-  const cardIcon = isSuccess ? CheckCircle2 : outcome === "success" ? Clock : settings.icon;
+  const cardTone = isSuccess
+    ? "success"
+    : notSuccessTone === "warning"
+      ? "warning"
+      : settings.tone;
+  const cardIcon = isSuccess
+    ? CheckCircle2
+    : outcome === "success"
+      ? Clock
+      : settings.icon;
   const cardEyebrow = isSuccess
     ? codPlaced
       ? "Order placed"
@@ -185,7 +197,7 @@ export function CheckoutCallback({
   const cardTitle = isSuccess
     ? codPlaced
       ? "Order placed — Cash on Delivery"
-      : settings.title
+      : config.success.title
     : outcome === "success"
       ? "Your order is awaiting payment"
       : settings.title;

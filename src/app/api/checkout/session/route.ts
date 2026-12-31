@@ -38,6 +38,7 @@ export async function POST(request: Request) {
   if (!authResult.ok) return authResult.response;
 
   let body: CheckoutBody;
+ 
   try {
     body = (await request.json()) as CheckoutBody;
   } catch {
@@ -77,6 +78,7 @@ export async function POST(request: Request) {
         method: "POST",
         headers: authResult.headers,
         body: { paymentMethod, provider: paymentMethod },
+        timeoutMs: 45_000,
       },
     );
   } else {
@@ -132,6 +134,7 @@ export async function POST(request: Request) {
         paymentMethod,
         provider: paymentMethod,
       },
+      timeoutMs: 45_000,
     });
   }
 

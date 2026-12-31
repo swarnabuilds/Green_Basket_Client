@@ -5,12 +5,14 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowRight,
+  CreditCard,
   Loader2,
   LogIn,
   Minus,
   Plus,
   ShieldCheck,
   ShoppingBasket,
+  Smartphone,
   Store,
   Trash2,
   TriangleAlert,
@@ -26,7 +28,12 @@ import {
 } from "@/components/dashboard/shared";
 import { getErrorMessage } from "@/lib/api-client";
 import { authClient } from "@/lib/auth-client";
-import { resolveCheckoutUrl, startCheckout } from "@/lib/checkout-client";
+import {
+  getPaymentMethods,
+  resolveCheckoutUrl,
+  startCheckout,
+} from "@/lib/checkout-client";
+import type { PaymentMethodsConfig } from "@/lib/checkout-types";
 import { saveDeliveryInfo, useSavedDelivery } from "@/lib/checkout-delivery";
 import type { DeliveryInfo } from "@/lib/order-types";
 import {
@@ -118,13 +125,27 @@ export function CartPanel({
   const [deliveryDialogOpen, setDeliveryDialogOpen] = useState(false);
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);
+  const [quickMethod, setQuickMethod] = useState<"stripe" | "bkash">("stripe");
+  const [methods, setMethods] = useState<PaymentMethodsConfig | null>(null);
 
   // Re-enable the button if the browser restores this page from bfcache
-  // after returning from Stripe's cancellation/failure page.
+  // after returning from Stripe's or bKash's cancellation/failure page.
   useEffect(() => {
     const handlePageShow = () => setPaying(false);
     window.addEventListener("pageshow", handlePageShow);
     return () => window.removeEventListener("pageshow", handlePageShow);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    getPaymentMethods().then((config) => {
+      if (cancelled) return;
+      setMethods(config);
+      if (!config.stripe && config.bkash) setQuickMethod("bkash");
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const syncingSignedInCart =
@@ -245,29 +266,45 @@ export function CartPanel({
     });
   };
 
-  const startStripePayment = async (delivery: DeliveryInfo) => {
+  const startQuickPayment = async (
+    delivery: DeliveryInfo,
+    method: "stripe" | "bkash" = quickMethod,
+  ) => {
     if (entries.length === 0 || paying) return;
+    if (method === "bkash" && methods && !methods.bkash) {
+      const message =
+        "bKash is not configured on the server yet. Please choose Stripe or Cash on Delivery.";
+      setPayError(message);
+      toast({
+        variant: "error",
+        title: "bKash unavailable",
+        description: message,
+      });
+      return;
+    }
     setPayError(null);
     setPaying(true);
 
     try {
-      // Express creates the order + Stripe Checkout Session; the browser is
-      // sent straight to Stripe's official hosted payment page.
+      // Express creates the order + gateway session; the browser is sent
+      // straight to Stripe's or bKash's official hosted payment page.
       const response = await startCheckout({
         items: entries.map(({ product, quantity }) => ({
           productId: product.id,
           quantity,
         })),
         delivery,
-        paymentMethod: "stripe",
-        provider: "stripe",
+        paymentMethod: method,
+        provider: method,
       });
-      const stripeUrl = resolveCheckoutUrl(response, "stripe");
-      window.location.assign(stripeUrl);
+      const checkoutUrl = resolveCheckoutUrl(response, method);
+      window.location.assign(checkoutUrl);
     } catch (err) {
       const message = getErrorMessage(
         err,
-        "We could not start Stripe payment. Please try again.",
+        method === "bkash"
+          ? "We could not start bKash payment. Please try again."
+          : "We could not start Stripe payment. Please try again.",
       );
       setPayError(message);
       toast({
@@ -286,12 +323,12 @@ export function CartPanel({
       setDeliveryDialogOpen(true);
       return;
     }
-    void startStripePayment(savedDelivery);
+    void startQuickPayment(savedDelivery, quickMethod);
   };
 
   const handleDeliveryConfirm = (delivery: DeliveryInfo) => {
     saveDeliveryInfo(delivery);
-    void startStripePayment(delivery);
+    void startQuickPayment(delivery, quickMethod);
   };
 
   return (
@@ -718,6 +755,52 @@ export function CartPanel({
           </AnimatePresence>
 
           <div className="mt-5 space-y-2.5">
+            {showCheckout && (
+              <div className="space-y-2">
+                <div className="grid grid-cols-2 gap-2" role="group" aria-label="Quick payment method">
+                  <button
+                    type="button"
+                    onClick={() => setQuickMethod("stripe")}
+                    disabled={paying}
+                    aria-pressed={quickMethod === "stripe"}
+                    className={
+                      quickMethod === "stripe"
+                        ? "inline-flex h-10 items-center justify-center gap-1.5 rounded-full border-2 border-brand-deep bg-secondary/70 px-3 text-xs font-extrabold text-brand-deep transition-colors"
+                        : "inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-border bg-background px-3 text-xs font-bold text-muted-foreground transition-colors hover:bg-secondary/50"
+                    }
+                  >
+                    <CreditCard className="size-3.5" />
+                    Stripe
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setQuickMethod("bkash")}
+                    disabled={paying || Boolean(methods && !methods.bkash)}
+                    aria-pressed={quickMethod === "bkash"}
+                    title={
+                      methods && !methods.bkash
+                        ? "bKash is not enabled on the server yet"
+                        : "Pay on bKash's official checkout page (in BDT)"
+                    }
+                    className={
+                      quickMethod === "bkash"
+                        ? "inline-flex h-10 items-center justify-center gap-1.5 rounded-full border-2 border-brand-deep bg-secondary/70 px-3 text-xs font-extrabold text-brand-deep transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                        : "inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-border bg-background px-3 text-xs font-bold text-muted-foreground transition-colors hover:bg-secondary/50 disabled:cursor-not-allowed disabled:opacity-50"
+                    }
+                  >
+                    <Smartphone className="size-3.5" />
+                    bKash
+                  </button>
+                </div>
+                {quickMethod === "bkash" && (
+                  <p className="px-1 text-[11px] font-medium text-muted-foreground">
+                    Charged in BDT on bKash&apos;s page (USD order total ×{" "}
+                    {(methods?.bkashUsdToBdtRate ?? 122).toFixed(0)}). Order total{" "}
+                    {formatPrice(total)}.
+                  </p>
+                )}
+              </div>
+            )}
             {showCheckout &&
               (canCheckout ? (
                 <motion.div
@@ -734,11 +817,15 @@ export function CartPanel({
                     {paying ? (
                       <>
                         <Loader2 className="size-4 animate-spin" />
-                        Opening Stripe Checkout…
+                        {quickMethod === "bkash"
+                          ? "Opening bKash Checkout…"
+                          : "Opening Stripe Checkout…"}
                       </>
                     ) : (
                       <>
-                        Proceed to Payment
+                        {quickMethod === "bkash"
+                          ? "Pay with bKash"
+                          : "Pay with Stripe"}
                         <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
                       </>
                     )}
@@ -750,10 +837,19 @@ export function CartPanel({
                   disabled
                   className="inline-flex h-12 w-full cursor-not-allowed items-center justify-center gap-2 rounded-full bg-brand-deep/40 px-5 text-sm font-extrabold text-white"
                 >
-                  Proceed to Payment
+                  {quickMethod === "bkash" ? "Pay with bKash" : "Pay with Stripe"}
                   <ArrowRight className="size-4" />
                 </button>
               ))}
+            {showCheckout && (
+              <Link
+                href="/checkout"
+                className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-full border border-border bg-background px-5 text-xs font-bold text-brand-deep transition-colors hover:bg-secondary"
+              >
+                Cash on Delivery, coupons &amp; full checkout
+                <ArrowRight className="size-3.5" />
+              </Link>
+            )}
             <motion.div
               whileHover={{ y: -1 }}
               whileTap={{ scale: 0.985 }}
@@ -771,7 +867,9 @@ export function CartPanel({
           <div className="mt-5 space-y-2 border-t border-border/70 pt-4 text-[11px] font-medium text-muted-foreground">
             <p className="flex items-center gap-2">
               <ShieldCheck className="size-4 text-primary" />
-              Secure payment on Stripe&apos;s official checkout page
+              {quickMethod === "bkash"
+                ? "Secure payment on bKash's official checkout page"
+                : "Secure payment on Stripe's official checkout page"}
             </p>
             <p className="flex items-center gap-2">
               <Truck className="size-4 text-primary" />
@@ -791,6 +889,7 @@ export function CartPanel({
         submitting={paying}
         error={payError}
         total={total}
+        paymentMethod={quickMethod}
         onConfirm={handleDeliveryConfirm}
       />
     </div>

@@ -1,39 +1,37 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
   CalendarDays,
-  ChartColumn,
   CircleCheckBig,
   CircleX,
   Clock,
+  CreditCard,
   Inbox,
   LayoutDashboard,
-  Leaf,
   MapPin,
   Package,
   Phone,
   RefreshCw,
   ShoppingBag,
   ShoppingBasket,
-  Sparkles,
+  Smartphone,
   Store,
-  TrendingUp,
   UserRound,
-  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import { CartPanel } from "@/components/cart/cart-panel";
+import {
+  OrderTrackingTimeline,
+  OverviewCartSummary,
+  RecommendedProducts,
+  SpendingOverview,
+} from "@/components/customer/customer-overview-widgets";
 import { ProfileEditor } from "@/components/dashboard/profile-editor";
+import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import {
-  StatusDonutChart,
-  TrendAreaChart,
-} from "@/components/dashboard/analytics-charts";
-import {
-  DashboardHero,
-  DashboardTabs,
   EmptyState,
   ErrorState,
   ListSkeleton,
@@ -45,14 +43,20 @@ import {
   StatCard,
   StatsSkeleton,
   StatusBadge,
+  WelcomeBanner,
   formatDateTime,
   formatNumber,
-  orderMeta,
   type DashboardTab,
 } from "@/components/dashboard/shared";
 import { useToast } from "@/components/toast-provider";
 import { getErrorMessage } from "@/lib/api-client";
 import { useCartCount } from "@/lib/cart-store";
+import {
+  getPaymentMethods,
+  resolveCheckoutUrl,
+  startOrderPayment,
+} from "@/lib/checkout-client";
+import type { PaymentMethodsConfig } from "@/lib/checkout-types";
 import {
   cancelCustomerOrder,
   getCustomerOrders,
@@ -74,17 +78,6 @@ const CANCELLABLE_STATUSES: OrderStatus[] = [
   "confirmed",
   "processing",
 ];
-
-const STATUS_CHART_COLORS: Record<OrderStatus, string> = {
-  pending: "#f59e0b",
-  confirmed: "#14b8a6",
-  processing: "#0ea5e9",
-  ready_for_delivery: "#8b5cf6",
-  out_for_delivery: "#6366f1",
-  shipped: "#6366f1",
-  delivered: "#10b981",
-  cancelled: "#f43f5e",
-};
 
 const BASE_TABS: DashboardTab<TabId>[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
@@ -110,217 +103,6 @@ const filterPillClass = (active: boolean) =>
 /* -------------------------------------------------------------------------- */
 /*  Small pieces                                                              */
 /* -------------------------------------------------------------------------- */
-
-const WEEKDAY_FORMATTER = new Intl.DateTimeFormat("en-US", {
-  weekday: "short",
-});
-const MONTH_DAY_FORMATTER = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-});
-
-type SpendingDay = {
-  key: string;
-  label: string;
-  dateLabel: string;
-  amount: number;
-};
-
-type StatusSlice = {
-  status: OrderStatus;
-  count: number;
-};
-
-function buildSpendingTrend(orders: Order[]): SpendingDay[] {
-  const today = new Date();
-  const days: SpendingDay[] = [];
-  const byKey = new Map<string, SpendingDay>();
-
-  for (let offset = 6; offset >= 0; offset -= 1) {
-    const date = new Date(
-      today.getFullYear(),
-      today.getMonth(),
-      today.getDate() - offset,
-    );
-    const day: SpendingDay = {
-      key: `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`,
-      label: WEEKDAY_FORMATTER.format(date),
-      dateLabel: MONTH_DAY_FORMATTER.format(date),
-      amount: 0,
-    };
-    days.push(day);
-    byKey.set(day.key, day);
-  }
-
-  for (const order of orders) {
-    if (order.status === "cancelled") continue;
-    if (!order.createdAt) continue;
-    const created = new Date(order.createdAt);
-    if (Number.isNaN(created.getTime())) continue;
-    const key = `${created.getFullYear()}-${created.getMonth()}-${created.getDate()}`;
-    const day = byKey.get(key);
-    if (day) day.amount += order.total;
-  }
-
-  return days;
-}
-
-function buildStatusBreakdown(orders: Order[]): StatusSlice[] {
-  const counts = new Map<OrderStatus, number>();
-  for (const order of orders) {
-    counts.set(order.status, (counts.get(order.status) ?? 0) + 1);
-  }
-  return (Object.keys(orderMeta) as OrderStatus[])
-    .filter((status) => (counts.get(status) ?? 0) > 0)
-    .map((status) => ({ status, count: counts.get(status) ?? 0 }));
-}
-
-function CustomerInsights({
-  orders,
-  loading,
-  error,
-  onRetry,
-}: {
-  orders: Order[];
-  loading: boolean;
-  error: string | null;
-  onRetry: () => void;
-}) {
-  const spendingTrend = useMemo(() => buildSpendingTrend(orders), [orders]);
-  const statusBreakdown = useMemo(
-    () => buildStatusBreakdown(orders),
-    [orders],
-  );
-  const spendingTotal = spendingTrend.reduce(
-    (sum, day) => sum + day.amount,
-    0,
-  );
-  const totalOrders = statusBreakdown.reduce(
-    (sum, slice) => sum + slice.count,
-    0,
-  );
-
-  const unavailable = Boolean(error) && orders.length === 0;
-
-  return (
-    <div className="grid gap-5 lg:grid-cols-[1.45fr_1fr]">
-      {/* Spending pulse */}
-      <div className="flex h-full flex-col rounded-3xl border border-border/70 bg-card p-5 shadow-sm sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
-              <ChartColumn className="size-3.5" />
-              Spending pulse
-            </span>
-            <h2 className="mt-1.5 text-lg font-extrabold text-brand-deep">
-              My spend · last 7 days
-            </h2>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Order value from your non-cancelled baskets.
-            </p>
-          </div>
-          <div className="rounded-2xl bg-secondary/70 px-4 py-2.5 text-right">
-            <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
-              7-day total
-            </p>
-            <p className="text-base font-extrabold text-brand-deep">
-              {formatPrice(spendingTotal)}
-            </p>
-          </div>
-        </div>
-
-        {loading ? (
-          <Skeleton className="mt-6 h-44 rounded-2xl" />
-        ) : unavailable ? (
-          <div className="mt-6 flex h-44 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border bg-background/60 p-5 text-center">
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              Spending history could not be loaded right now.
-            </p>
-            <button
-              type="button"
-              onClick={onRetry}
-              className="inline-flex h-9 items-center gap-2 rounded-full border border-border bg-card px-4 text-xs font-bold text-brand-deep transition-colors hover:bg-secondary"
-            >
-              <RefreshCw className="size-3.5" />
-              Retry chart
-            </button>
-          </div>
-        ) : (
-          <TrendAreaChart
-            data={spendingTrend.map((day) => ({
-              label: day.label,
-              value: Math.round(day.amount * 100) / 100,
-            }))}
-          />
-        )}
-      </div>
-
-      {/* Order pipeline */}
-      <div className="flex h-full flex-col rounded-3xl border border-border/70 bg-card p-5 shadow-sm sm:p-6">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
-              <TrendingUp className="size-3.5" />
-              Order pipeline
-            </span>
-            <h2 className="mt-1.5 text-lg font-extrabold text-brand-deep">
-              Orders by status
-            </h2>
-            <p className="mt-1 text-xs text-muted-foreground">
-              A quick look at where your baskets stand.
-            </p>
-          </div>
-          <span className="shrink-0 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-bold text-muted-foreground">
-            {formatNumber(totalOrders)} total
-          </span>
-        </div>
-
-        {loading ? (
-          <div className="mt-6 space-y-4">
-            {Array.from({ length: 4 }).map((_, index) => (
-              <div key={index} className="space-y-2">
-                <div className="skeleton-shimmer h-3.5 w-2/5 rounded-full" />
-                <div className="skeleton-shimmer h-2 w-full rounded-full" />
-              </div>
-            ))}
-          </div>
-        ) : unavailable ? (
-          <div className="mt-6 flex flex-1 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border bg-background/60 p-5 text-center">
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              Your order breakdown could not be loaded right now.
-            </p>
-            <button
-              type="button"
-              onClick={onRetry}
-              className="inline-flex h-9 items-center gap-2 rounded-full border border-border bg-card px-4 text-xs font-bold text-brand-deep transition-colors hover:bg-secondary"
-            >
-              <RefreshCw className="size-3.5" />
-              Retry chart
-            </button>
-          </div>
-        ) : statusBreakdown.length === 0 ? (
-          <div className="mt-6 flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-background/60 p-6 text-center">
-            <p className="text-sm font-bold text-brand-deep">
-              No orders to chart yet
-            </p>
-            <p className="mt-1 max-w-xs text-xs leading-relaxed text-muted-foreground">
-              Once you place your first order, its status breakdown will show
-              up here.
-            </p>
-          </div>
-        ) : (
-          <StatusDonutChart
-            data={statusBreakdown.map(({ status, count }) => ({
-              name: orderMeta[status].label,
-              value: count,
-              color: STATUS_CHART_COLORS[status] || "#10b981",
-            }))}
-          />
-        )}
-      </div>
-    </div>
-  );
-}
 
 function CustomerRecentOrders({
   orders,
@@ -420,11 +202,25 @@ function CustomerRecentOrders({
 function CustomerOrderCard({
   order,
   onCancel,
+  methods,
+  payingMethod,
+  anyPaying,
+  onPay,
 }: {
   order: Order;
   onCancel: () => void;
+  methods: PaymentMethodsConfig | null;
+  payingMethod: "stripe" | "bkash" | null;
+  anyPaying: boolean;
+  onPay: (method: "stripe" | "bkash") => void;
 }) {
   const cancellable = CANCELLABLE_STATUSES.includes(order.status);
+  const payable =
+    order.paymentStatus !== "paid" &&
+    order.paymentStatus !== "refunded" &&
+    order.status !== "cancelled";
+  const showStripePay = payable && (methods?.stripe ?? true);
+  const showBkashPay = payable && methods?.bkash === true;
 
   return (
     <article className="animate-fade-up rounded-3xl border border-border/70 bg-card p-4 shadow-sm sm:p-5">
@@ -527,30 +323,66 @@ function CustomerOrderCard({
           <Clock className="mr-1 inline size-3.5 text-primary" />
           Last updated {formatDateTime(order.updatedAt)}
         </p>
-        {cancellable ? (
-          <button
-            type="button"
-            onClick={onCancel}
-            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-rose-500/10 px-5 text-xs font-bold text-rose-600 transition-colors hover:bg-rose-500/15"
-          >
-            <CircleX className="size-3.5" />
-            Cancel order
-          </button>
-        ) : order.status === "delivered" ? (
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700">
-            <CircleCheckBig className="size-4" />
-            Delivered {order.deliveredAt ? `on ${formatDateTime(order.deliveredAt)}` : ""}
-          </span>
-        ) : order.status === "cancelled" ? (
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-rose-600">
-            <CircleX className="size-4" />
-            This order was cancelled
-          </span>
-        ) : (
-          <span className="text-[11px] font-semibold text-muted-foreground">
-            This order is already on its way and can no longer be cancelled.
-          </span>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {showStripePay && (
+            <button
+              type="button"
+              onClick={() => onPay("stripe")}
+              disabled={anyPaying}
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-brand-deep px-4 text-xs font-bold text-white transition-colors hover:bg-primary disabled:cursor-wait disabled:opacity-60"
+            >
+              {payingMethod === "stripe" ? (
+                <Spinner className="size-3.5" />
+              ) : (
+                <CreditCard className="size-3.5" />
+              )}
+              {payingMethod === "stripe"
+                ? "Opening Stripe…"
+                : "Pay with Stripe"}
+            </button>
+          )}
+          {showBkashPay && (
+            <button
+              type="button"
+              onClick={() => onPay("bkash")}
+              disabled={anyPaying}
+              title={`Pay in BDT on bKash's official checkout page`}
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-[#e2136e] px-4 text-xs font-bold text-white transition-colors hover:bg-[#c9105f] disabled:cursor-wait disabled:opacity-60"
+            >
+              {payingMethod === "bkash" ? (
+                <Spinner className="size-3.5" />
+              ) : (
+                <Smartphone className="size-3.5" />
+              )}
+              {payingMethod === "bkash" ? "Opening bKash…" : "Pay with bKash"}
+            </button>
+          )}
+          {cancellable ? (
+            <button
+              type="button"
+              onClick={onCancel}
+              disabled={anyPaying}
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-rose-500/10 px-5 text-xs font-bold text-rose-600 transition-colors hover:bg-rose-500/15 disabled:opacity-60"
+            >
+              <CircleX className="size-3.5" />
+              Cancel order
+            </button>
+          ) : order.status === "delivered" ? (
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700">
+              <CircleCheckBig className="size-4" />
+              Delivered {order.deliveredAt ? `on ${formatDateTime(order.deliveredAt)}` : ""}
+            </span>
+          ) : order.status === "cancelled" ? (
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-rose-600">
+              <CircleX className="size-4" />
+              This order was cancelled
+            </span>
+          ) : !showStripePay && !showBkashPay ? (
+            <span className="text-[11px] font-semibold text-muted-foreground">
+              This order is already on its way and can no longer be cancelled.
+            </span>
+          ) : null}
+        </div>
       </div>
     </article>
   );
@@ -574,6 +406,24 @@ export function CustomerDashboard({
   const [orderFilter, setOrderFilter] = useState<OrderFilter>("all");
   const [cancelTarget, setCancelTarget] = useState<Order | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  const [payMethods, setPayMethods] = useState<PaymentMethodsConfig | null>(null);
+  const [payingOrder, setPayingOrder] = useState<{
+    orderId: string;
+    method: "stripe" | "bkash";
+  } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getPaymentMethods().then((config) => {
+      if (!cancelled) setPayMethods(config);
+    });
+    const handlePageShow = () => setPayingOrder(null);
+    window.addEventListener("pageshow", handlePageShow);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("pageshow", handlePageShow);
+    };
+  }, []);
 
   const loadOverview = useCallback(
     (signal: AbortSignal) => getCustomerOverview(signal),
@@ -633,8 +483,7 @@ export function CustomerDashboard({
     value: string;
     hint: string;
     icon: LucideIcon;
-    tint: string;
-    featured?: boolean;
+    theme: "blue" | "orange" | "mint" | "rose";
   }[] = stats
     ? [
         {
@@ -642,29 +491,28 @@ export function CustomerDashboard({
           value: formatNumber(stats.totalOrders),
           hint: "Every basket you've placed",
           icon: ShoppingBag,
-          tint: "from-emerald-500 to-lime-400",
-          featured: true,
+          theme: "blue",
         },
         {
           label: "Pending Orders",
           value: formatNumber(stats.pendingOrders),
           hint: "In progress right now",
           icon: Clock,
-          tint: "from-amber-500 to-orange-400",
+          theme: "orange",
         },
         {
           label: "Completed Orders",
           value: formatNumber(stats.completedOrders),
           hint: "Delivered to your door",
           icon: CircleCheckBig,
-          tint: "from-teal-500 to-emerald-400",
+          theme: "mint",
         },
         {
           label: "Cancelled Orders",
           value: formatNumber(stats.cancelledOrders),
           hint: "Orders you cancelled",
           icon: CircleX,
-          tint: "from-rose-500 to-red-400",
+          theme: "rose",
         },
       ]
     : [];
@@ -762,59 +610,82 @@ export function CustomerDashboard({
     }
   };
 
+  const handlePayOrder = async (
+    order: Order,
+    method: "stripe" | "bkash",
+  ) => {
+    if (payingOrder) return;
+    setPayingOrder({ orderId: order.id, method });
+    try {
+      const response = await startOrderPayment({
+        orderId: order.id,
+        paymentMethod: method,
+        provider: method,
+      });
+      const checkoutUrl = resolveCheckoutUrl(response, method);
+      window.location.assign(checkoutUrl);
+    } catch (error) {
+      const message = getErrorMessage(
+        error,
+        method === "bkash"
+          ? "We could not start bKash payment. Please try again."
+          : "We could not start Stripe payment. Please try again.",
+      );
+      toast({
+        variant: "error",
+        title: "Payment could not start",
+        description: message,
+      });
+      setPayingOrder(null);
+    }
+  };
+
   const firstName = user.name?.trim().split(/\s+/)[0] || "friend";
 
+  const welcomeSection = (
+    <WelcomeBanner
+      eyebrow="CUSTOMER DASHBOARD"
+      showRealTimeBadge
+      title={`Welcome back, ${firstName}!`}
+      description="Track your baskets, manage your cart, and keep your delivery details up to date."
+      image="https://images.unsplash.com/photo-1488459716781-31db52582fe9?auto=format&fit=crop&w=900&q=85"
+      actions={
+        <>
+          <button
+            type="button"
+            onClick={handleRefresh}
+            disabled={activeLoading}
+            className="inline-flex h-11 items-center gap-2 rounded-full border border-[#15803D]/20 bg-white px-5 text-xs font-bold text-[#064E3B] shadow-sm transition-all hover:-translate-y-0.5 hover:bg-[#F7FAF5] disabled:opacity-60"
+          >
+            <RefreshCw className={cn("size-4 text-[#15803D]", activeLoading && "animate-spin")} />
+            {activeLoading ? "Refreshing…" : "Refresh"}
+          </button>
+          <Link
+            href="/shop"
+            className="group inline-flex h-11 items-center gap-2 rounded-full bg-[#15803D] px-5 text-xs font-extrabold text-white shadow-lg shadow-emerald-900/15 transition-all hover:-translate-y-0.5 hover:bg-[#166534]"
+          >
+            Continue Shopping
+            <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+          </Link>
+        </>
+      }
+    />
+  );
+
   return (
-    <div className="relative overflow-hidden">
-      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-        <div className="bg-grid-soft absolute inset-0 opacity-50" />
-      </div>
-
-      <div className="w-full px-4 py-8 sm:px-6 sm:py-10 lg:px-10 2xl:px-14">
-        <DashboardHero
-          eyebrow="Customer dashboard"
-          icon={ShoppingBasket}
-          title={`Welcome back, ${firstName}!`}
-          description="Track your baskets, manage your cart and keep your delivery details up to date — all in one place."
-          userName={user.name ?? "GreenBasket customer"}
-          userEmail={user.email ?? ""}
-          userImage={user.image}
-          roleLabel="Customer"
-          image="https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=1800&q=80"
-          actions={
-            <>
-              <button
-                type="button"
-                onClick={handleRefresh}
-                disabled={activeLoading}
-                className="inline-flex h-11 items-center gap-2 rounded-full bg-white/15 px-4 text-xs font-bold text-white backdrop-blur transition-colors hover:bg-white/25 disabled:opacity-60"
-              >
-                <RefreshCw
-                  className={cn("size-4", activeLoading && "animate-spin")}
-                />
-                {activeLoading ? "Refreshing…" : "Refresh"}
-              </button>
-              <Link
-                href="/shop"
-                className="group inline-flex h-11 items-center gap-2 rounded-full bg-white px-5 text-xs font-extrabold text-brand-deep shadow-lg transition-all hover:-translate-y-0.5 hover:shadow-xl"
-              >
-                Continue shopping
-                <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
-              </Link>
-            </>
-          }
-        />
-
-        <div className="mt-6">
-          <DashboardTabs
-            tabs={tabs}
-            active={tab}
-            onChange={setTab}
-          />
-        </div>
-
-        <div className="mt-6">
-          <div key={tab} className="animate-fade-up">
+    <div className="relative">
+      <DashboardShell
+        roleLabel="Customer"
+        userName={user.name ?? "GreenBasket customer"}
+        userEmail={user.email ?? ""}
+        userImage={user.image}
+        tabs={tabs}
+        active={tab}
+        onChange={setTab}
+        title={tabs.find((item) => item.id === tab)?.label ?? "Overview"}
+        welcome={welcomeSection}
+      >
+        <div key={tab} className="animate-fade-up">
               {/* ------------------------------ Overview ------------------------------ */}
               {tab === "overview" &&
                 (overviewQuery.loading && !overview ? (
@@ -847,125 +718,30 @@ export function CustomerDashboard({
                           value={card.value}
                           hint={card.hint}
                           icon={card.icon}
-                          tint={card.tint}
-                          featured={card.featured}
+                          theme={card.theme}
                           index={index}
                         />
                       ))}
                     </div>
 
-                    <CustomerInsights
-                      orders={orders}
-                      loading={ordersQuery.loading && !ordersData}
-                      error={ordersData ? null : ordersQuery.error}
-                      onRetry={ordersQuery.refetch}
-                    />
-
-                    <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
-                      <CustomerRecentOrders
-                        orders={overview.recentOrders}
-                        onViewAll={() => setTab("orders")}
-                      />
-
+                    <div className="grid gap-5 lg:grid-cols-2">
                       <div className="space-y-5">
-                        <div className="relative overflow-hidden rounded-3xl border border-emerald-900/40 bg-gradient-to-br from-slate-950 via-emerald-950 to-green-900 p-5 text-white shadow-xl shadow-emerald-950/20 sm:p-6">
-                          <div
-                            aria-hidden
-                            className="pointer-events-none absolute -right-12 -top-12 size-40 rounded-full bg-lime-400/20 blur-3xl"
-                          />
-                          <div
-                            aria-hidden
-                            className="bg-dot-pattern pointer-events-none absolute inset-0 opacity-20"
-                          />
-                          <div className="relative flex items-start justify-between gap-3">
-                            <div>
-                              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-brand-lime">
-                                <Wallet className="size-3.5" />
-                                Lifetime spend
-                              </span>
-                              <p className="mt-3 text-3xl font-extrabold tracking-tight">
-                                {formatPrice(overview.stats.totalSpent)}
-                              </p>
-                              <p className="mt-1 text-xs text-white/60">
-                                Total paid across your GreenBasket orders.
-                              </p>
-                            </div>
-                            <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-white/10 text-brand-lime">
-                              <Wallet className="size-5" />
-                            </span>
-                          </div>
-                          <div className="relative mt-5 flex items-center gap-2 rounded-2xl bg-white/10 px-3.5 py-3 text-xs font-semibold text-white/80">
-                            <Sparkles className="size-4 shrink-0 text-brand-lime" />
-                            Free delivery on orders over $40
-                          </div>
-                        </div>
-
-                        <div className="rounded-3xl border border-border/70 bg-card p-5 shadow-sm sm:p-6">
-                          <h2 className="text-lg font-extrabold text-brand-deep">
-                            Quick actions
-                          </h2>
-                          <div className="mt-4 space-y-2.5">
-                            <Link
-                              href="/shop"
-                              className="group flex items-center gap-3 rounded-2xl border border-border/60 bg-background/60 p-3.5 transition-all hover:border-primary/30 hover:bg-secondary"
-                            >
-                              <span className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary">
-                                <Leaf className="size-[18px]" />
-                              </span>
-                              <div className="min-w-0 flex-1">
-                                <p className="text-sm font-bold text-brand-deep">
-                                  Continue shopping
-                                </p>
-                                <p className="text-xs text-muted-foreground">
-                                  Discover fresh picks from local stores
-                                </p>
-                              </div>
-                              <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-                            </Link>
-
-                            <button
-                              type="button"
-                              onClick={() => setTab("cart")}
-                              className="group flex w-full items-center gap-3 rounded-2xl border border-border/60 bg-background/60 p-3.5 text-left transition-all hover:border-primary/30 hover:bg-secondary"
-                            >
-                              <span className="grid size-10 place-items-center rounded-xl bg-amber-500/10 text-amber-600">
-                                <ShoppingBasket className="size-[18px]" />
-                              </span>
-                              <div className="min-w-0 flex-1">
-                                <p className="text-sm font-bold text-brand-deep">
-                                  Open my cart
-                                </p>
-                                <p className="text-xs text-muted-foreground">
-                                  {cartCount === 0
-                                    ? "Your basket is empty"
-                                    : `${cartCount} ${
-                                        cartCount === 1 ? "item" : "items"
-                                      } ready for checkout`}
-                                </p>
-                              </div>
-                              <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => setTab("orders")}
-                              className="group flex w-full items-center gap-3 rounded-2xl border border-border/60 bg-background/60 p-3.5 text-left transition-all hover:border-primary/30 hover:bg-secondary"
-                            >
-                              <span className="grid size-10 place-items-center rounded-xl bg-teal-500/10 text-teal-600">
-                                <Package className="size-[18px]" />
-                              </span>
-                              <div className="min-w-0 flex-1">
-                                <p className="text-sm font-bold text-brand-deep">
-                                  My orders
-                                </p>
-                                <p className="text-xs text-muted-foreground">
-                                  Track deliveries and manage your orders
-                                </p>
-                              </div>
-                              <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-                            </button>
-                          </div>
-                        </div>
+                        <SpendingOverview
+                          orders={orders}
+                          loading={ordersQuery.loading && !ordersData}
+                          onRetry={ordersQuery.refetch}
+                        />
+                        <CustomerRecentOrders
+                          orders={overview.recentOrders}
+                          onViewAll={() => setTab("orders")}
+                        />
+                      </div>
+                      <div className="space-y-5">
+                        <OrderTrackingTimeline
+                          orders={orders.length > 0 ? orders : overview.recentOrders}
+                        />
+                        <OverviewCartSummary onViewCart={() => setTab("cart")} />
+                        <RecommendedProducts />
                       </div>
                     </div>
                   </div>
@@ -1119,6 +895,16 @@ export function CustomerDashboard({
                               key={order.id}
                               order={order}
                               onCancel={() => setCancelTarget(order)}
+                              methods={payMethods}
+                              payingMethod={
+                                payingOrder?.orderId === order.id
+                                  ? payingOrder.method
+                                  : null
+                              }
+                              anyPaying={Boolean(payingOrder)}
+                              onPay={(method) =>
+                                void handlePayOrder(order, method)
+                              }
                             />
                           ))}
                         </div>
@@ -1159,9 +945,8 @@ export function CustomerDashboard({
                     }}
                   />
                 ) : null)}
-          </div>
         </div>
-      </div>
+      </DashboardShell>
 
       {/* Cancel order confirmation */}
       <Modal

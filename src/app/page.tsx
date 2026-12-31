@@ -363,13 +363,68 @@ export default function Home() {
           <Reveal className="mt-10 flex justify-center" delay={0.1}>
             <AnimatedLink
               href="/shop"
-              className="group inline-flex h-12 items-center gap-2 rounded-full bg-brand-deep px-6 text-sm font-bold text-white shadow-xl shadow-emerald-950/15 transition-colors hover:bg-primary"
+              className="group inline-flex h-12 items-center gap-2 rounded-full bg-brand-deep px-6 text-sm font-bold text-white shadow-xl shadow-emerald-950/15 transition-all hover:-translate-y-0.5 hover:bg-primary"
             >
               Start your first basket
               <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
             </AnimatedLink>
           </Reveal>
         </div>
+      </section>
+
+      {/* Premium CTA */}
+      <section className="px-4 pb-16 sm:px-6 sm:pb-20 lg:px-8 lg:pb-24">
+        <Reveal className="mx-auto max-w-7xl">
+          <div className="relative overflow-hidden rounded-[2rem] border border-primary/15 bg-brand-deep px-6 py-10 text-white shadow-2xl shadow-emerald-950/20 sm:px-10 sm:py-14 lg:px-14">
+            <div aria-hidden className="pointer-events-none absolute inset-0">
+              <div className="absolute -left-20 -top-20 size-72 rounded-full bg-lime-400/20 blur-3xl" />
+              <div className="absolute -right-16 bottom-0 size-80 rounded-full bg-emerald-400/20 blur-3xl" />
+              <div className="bg-dot-pattern absolute inset-0 opacity-30" />
+            </div>
+            <div className="relative grid gap-8 lg:grid-cols-[1.2fr_.8fr] lg:items-end">
+              <div>
+                <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-brand-lime backdrop-blur">
+                  <span className="size-1.5 rounded-full bg-brand-lime" />
+                  Your market, made effortless
+                </span>
+                <h2 className="mt-5 max-w-2xl text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl">
+                  Eat fresher. <span className="font-serif italic text-brand-lime">Live better.</span>
+                </h2>
+                <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/72 sm:text-base">
+                  Join thousands of happy households getting farm-fresh groceries, fair prices, and doorstep delivery that actually feels delightful.
+                </p>
+                <div className="mt-7 flex flex-wrap items-center gap-3">
+                  <AnimatedLink
+                    href="/shop"
+                    className="group inline-flex h-12 items-center gap-2 rounded-full bg-brand-lime px-6 text-sm font-extrabold text-brand-deep shadow-lg shadow-lime-400/20 transition-all hover:-translate-y-0.5 hover:bg-white"
+                  >
+                    Shop fresh now
+                    <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+                  </AnimatedLink>
+                  <AnimatedLink
+                    href="/register"
+                    className="inline-flex h-12 items-center gap-2 rounded-full border border-white/20 bg-white/5 px-6 text-sm font-bold text-white backdrop-blur transition-colors hover:bg-white/10"
+                  >
+                    Create free account
+                  </AnimatedLink>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-2">
+                {[
+                  { value: "500+", label: "Local farms" },
+                  { value: "60 min", label: "Fast delivery" },
+                  { value: "12k+", label: "Happy families" },
+                  { value: "4.9/5", label: "Average rating" },
+                ].map((stat) => (
+                  <div key={stat.label} className="rounded-2xl border border-white/10 bg-white/[0.06] p-4 backdrop-blur-sm">
+                    <p className="text-2xl font-extrabold tracking-tight text-white">{stat.value}</p>
+                    <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">{stat.label}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </Reveal>
       </section>
     </div>
   );

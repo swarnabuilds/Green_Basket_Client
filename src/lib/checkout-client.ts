@@ -90,7 +90,11 @@ export function resolveCheckoutUrl(
       );
     }
     const host = parsed.hostname.toLowerCase();
-    const officialBkashHost = host === "bka.sh" || host.endsWith(".bka.sh");
+    const officialBkashHost =
+      host === "bka.sh" ||
+      host.endsWith(".bka.sh") ||
+      host === "bkash.com" ||
+      host.endsWith(".bkash.com");
     const localMockHost =
       process.env.NODE_ENV !== "production" && isLoopbackHost(host);
     const allowed =
@@ -104,7 +108,25 @@ export function resolveCheckoutUrl(
     return parsed.toString();
   }
 
-  return raw;
+  // Cash on Delivery returns a storefront confirmation URL on the Express
+  // `CLIENT_ORIGIN`. Navigate on the current origin instead so cookies and
+  // Better Auth session stay on the origin the browser is already using.
+  try {
+    const currentOrigin =
+      typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
+    const parsed = new URL(raw, currentOrigin);
+    const isLocal =
+      parsed.origin === currentOrigin ||
+      (process.env.NODE_ENV !== "production" && isLoopbackHost(parsed.hostname));
+    if (!isLocal || !parsed.pathname.startsWith("/checkout")) {
+      throw new Error("Unexpected checkout destination");
+    }
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    throw new Error(
+      "We could not verify the checkout confirmation page. Please try again.",
+    );
+  }
 }
 
 /** Creates the order and payment on Express via the Next BFF proxy. */
@@ -140,6 +162,7 @@ export function confirmCheckoutPayment(input: {
 export function failCheckoutPayment(input: {
   sessionId?: string;
   orderId?: string;
+  method?: string;
 }) {
   return postCheckoutJson<PaymentResultResponse>("/api/checkout/fail", input);
 }
@@ -147,9 +170,12 @@ export function failCheckoutPayment(input: {
 export function cancelCheckoutPayment(input: {
   sessionId?: string;
   orderId?: string;
+  method?: string;
 }) {
   return postCheckoutJson<PaymentResultResponse>("/api/checkout/cancel", input);
 }
+
+const DEFAULT_BKASH_USD_TO_BDT_RATE = 122;
 
 export async function getPaymentMethods(): Promise<PaymentMethodsConfig> {
   try {
@@ -158,12 +184,22 @@ export async function getPaymentMethods(): Promise<PaymentMethodsConfig> {
       | Partial<PaymentMethodsConfig>
       | null;
     if (!response.ok || !data) throw new Error("Unavailable");
+    const rate = Number(data.bkashUsdToBdtRate);
     return {
       cod: true,
       stripe: Boolean(data.stripe),
       bkash: Boolean(data.bkash),
+      bkashCurrency: data.bkashCurrency || "BDT",
+      bkashUsdToBdtRate:
+        Number.isFinite(rate) && rate > 0 ? rate : DEFAULT_BKASH_USD_TO_BDT_RATE,
     };
   } catch {
-    return { cod: true, stripe: false, bkash: false };
+    return {
+      cod: true,
+      stripe: false,
+      bkash: false,
+      bkashCurrency: "BDT",
+      bkashUsdToBdtRate: DEFAULT_BKASH_USD_TO_BDT_RATE,
+    };
   }
 }

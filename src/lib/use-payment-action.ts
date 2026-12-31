@@ -44,6 +44,7 @@ function runPaymentAction(
   const payload = {
     ...(sessionId ? { sessionId } : {}),
     ...(orderId ? { orderId } : {}),
+    ...(extras?.method ? { method: extras.method } : {}),
   };
   if (action === "fail") return failCheckoutPayment(payload);
   return cancelCheckoutPayment(payload);
@@ -79,11 +80,21 @@ export function usePaymentAction(
     runPaymentAction(action, cleanOrderId, cleanSessionId, { method })
       .then((result) => {
         if (cancelled) return;
-        if (
+        const isPaid =
+          result.order.paymentStatus === "paid" ||
+          result.payment?.paymentStatus === "Paid";
+        const isCodPlaced =
           action === "complete" &&
+          !isPaid &&
+          (method === "cod" ||
+            result.payment?.provider === "cod" ||
+            result.order.paymentProvider === "cod" ||
+            result.order.paymentMethod === "cash_on_delivery") &&
           result.order.status !== "cancelled" &&
-          result.order.paymentStatus !== "failed"
-        ) {
+          result.order.paymentStatus !== "failed" &&
+          result.order.paymentStatus !== "refunded";
+
+        if (isPaid || isCodPlaced) {
           clearCart();
           clearDeliveryInfo();
           clearCheckoutCoupon();

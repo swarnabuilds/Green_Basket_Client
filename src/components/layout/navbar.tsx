@@ -155,6 +155,8 @@ export function Navbar() {
     }
   };
 
+  if (pathname?.startsWith("/dashboard")) return null;
+
   return (
     <header className="sticky top-0 z-50">
       <ScrollProgress />
@@ -185,14 +187,14 @@ export function Navbar() {
         </div>
       </div>
 
-      <div className="border-b border-border/60 bg-background/85 shadow-[0_1px_0_0_rgba(20,83,45,0.02)] backdrop-blur-xl supports-[backdrop-filter]:bg-background/70">
+      <div className="border-b border-border/60 bg-background/85 shadow-[0_1px_0_0_rgba(20,83,45,0.02)] backdrop-blur-xl supports-[backdrop-filter]:bg-background/72">
         <nav
           aria-label="Main navigation"
           className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:h-[72px] lg:px-8"
         >
           <Logo />
 
-          <div className="hidden items-center gap-1 rounded-full border border-border/70 bg-card/70 p-1 shadow-sm lg:flex">
+          <div className="hidden items-center gap-1 rounded-full border border-border/70 bg-card/80 p-1 shadow-sm shadow-emerald-950/5 ring-1 ring-white/40 lg:flex">
             {links.map((link) => {
               const active = isActive(link.href);
               return (

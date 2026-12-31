@@ -6,6 +6,8 @@ export type PaymentMethodsConfig = {
   cod: boolean;
   stripe: boolean;
   bkash: boolean;
+  bkashCurrency?: string;
+  bkashUsdToBdtRate?: number;
 };
 
 export type CheckoutCartItem = {

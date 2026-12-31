@@ -45,6 +45,7 @@ export async function POST(request: Request) {
           ...(sessionId ? { sessionId } : {}),
           provider: "bkash",
         },
+        timeoutMs: 75_000,
       },
     );
     return backendJson(result, "We could not confirm this bKash payment right now.");
@@ -58,6 +59,7 @@ export async function POST(request: Request) {
           method: "POST",
           headers: authResult.headers,
           body: { sessionId, provider: "stripe" },
+          timeoutMs: 75_000,
         },
       );
       return backendJson(result, "We could not confirm this payment right now.");
@@ -72,6 +74,7 @@ export async function POST(request: Request) {
         "X-Requested-With": "XMLHttpRequest",
       },
       body: { session_id: sessionId, format: "json" },
+      timeoutMs: 75_000,
     });
     return backendJson(result, "We could not confirm this payment right now.");
   }
@@ -88,7 +91,7 @@ export async function POST(request: Request) {
 
   const result = await callBackend(
     `/api/customer/orders/${encodeURIComponent(orderId)}/payment`,
-    { method: "GET", headers: authResult.headers },
+    { method: "GET", headers: authResult.headers, timeoutMs: 45_000 },
   );
   return backendJson(result, "We could not load this order's payment status.");
 }

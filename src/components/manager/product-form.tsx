@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import { useId, useMemo, useState, type ReactNode } from "react";
 import {
   Boxes,
   Check,
@@ -39,6 +39,7 @@ type FieldErrors = {
   discountedPrice?: string;
   unit?: string;
   stock?: string;
+  image?: string;
 };
 
 type ProductFormProps = {
@@ -47,6 +48,8 @@ type ProductFormProps = {
   initial?: ApiProduct | null;
   onSubmit: (values: ProductInput) => Promise<void>;
   onCancel?: () => void;
+  /** Image URLs already used by other products in the catalogue. */
+  existingImages?: string[];
   /** Show the live storefront preview + tips column (used on Add Products). */
   showPreview?: boolean;
 };
@@ -81,9 +84,10 @@ function FormSection({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-[1.75rem] border border-border/70 bg-card p-5 shadow-sm transition-shadow focus-within:shadow-lg focus-within:shadow-emerald-950/5 sm:p-6">
+    <section className="relative overflow-hidden rounded-[1.75rem] border border-border/70 bg-card/90 p-5 shadow-sm backdrop-blur-sm transition-all focus-within:shadow-xl focus-within:shadow-emerald-950/5 sm:p-6">
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/30 to-transparent" />
       <div className="flex items-start gap-3.5">
-        <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-emerald-500 to-lime-400 text-white shadow-lg shadow-emerald-950/15">
+        <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-emerald-500 to-lime-400 text-white shadow-lg shadow-emerald-950/15 ring-1 ring-white/30">
           <Icon className="size-5" />
         </span>
         <div className="min-w-0 flex-1">
@@ -132,6 +136,7 @@ export function ProductForm({
   initial,
   onSubmit,
   onCancel,
+  existingImages,
   showPreview = false,
 }: ProductFormProps) {
   const { toast } = useToast();
@@ -200,8 +205,21 @@ export function ProductForm({
           ? { label: "Low stock", chip: "bg-amber-500/10 text-amber-700" }
           : { label: "In stock", chip: "bg-emerald-500/10 text-emerald-700" };
 
+  const takenImages = useMemo(() => {
+    const ownImage = (initial?.image || "").trim();
+    return new Set(
+      (existingImages || [])
+        .map((url) => (url || "").trim())
+        .filter((url) => url && url !== ownImage),
+    );
+  }, [existingImages, initial?.image]);
+
+  const isDuplicateImage = (value: string) =>
+    Boolean(value.trim()) && takenImages.has(value.trim());
+
   /* ------------------------ Section readiness (footer) --------------------- */
 
+  const imageReady = Boolean(image.trim()) && !isDuplicateImage(image);
   const detailsReady =
     name.trim().length >= 2 && description.trim().length >= 10;
   const pricingReady =
@@ -211,9 +229,12 @@ export function ProductForm({
     stock.trim() !== "" &&
     Number.isInteger(stockValue) &&
     stockValue >= 0;
-  const readyCount = [detailsReady, pricingReady, inventoryReady].filter(
-    Boolean,
-  ).length;
+  const readyCount = [
+    imageReady,
+    detailsReady,
+    pricingReady,
+    inventoryReady,
+  ].filter(Boolean).length;
 
   const clearError = (key: keyof FieldErrors) => {
     setErrors((previous) =>
@@ -233,7 +254,19 @@ export function ProductForm({
         quality: 0.8,
         name: name.trim() || file.name,
       });
+      if (takenImages.has(url.trim())) {
+        const duplicateMessage =
+          "This image is already used by another product. Please choose a different, unique photo.";
+        setErrors((previous) => ({ ...previous, image: duplicateMessage }));
+        toast({
+          variant: "error",
+          title: "Duplicate product image",
+          description: duplicateMessage,
+        });
+        return;
+      }
       setImage(url);
+      clearError("image");
     } catch (error) {
       toast({
         variant: "error",
@@ -272,7 +305,15 @@ export function ProductForm({
     const trimmedName = name.trim();
     const trimmedDescription = description.trim();
     const trimmedUnit = unit.trim();
+    const trimmedImage = image.trim();
 
+    if (!trimmedImage) {
+      next.image =
+        "Please upload a product photo. Every product needs its own unique image.";
+    } else if (takenImages.has(trimmedImage)) {
+      next.image =
+        "This image is already used by another product. Please upload a unique image.";
+    }
     if (trimmedName.length < 2 || trimmedName.length > 80) {
       next.name = "Product name must be between 2 and 80 characters.";
     }
@@ -335,7 +376,7 @@ export function ProductForm({
         discountedPrice: nextDiscounted,
         unit: trimmedUnit,
         stock: stockValue,
-        image: image || null,
+        image: trimmedImage,
       },
     };
   };
@@ -356,6 +397,9 @@ export function ProductForm({
         "We could not save this product. Please try again.",
       );
       setFormError(message);
+      if (/image|photo/i.test(message)) {
+        setErrors((previous) => ({ ...previous, image: message }));
+      }
       toast({
         variant: "error",
         title: "Could not save product",
@@ -386,7 +430,12 @@ export function ProductForm({
         step={1}
         icon={ImagePlus}
         title="Product photo"
-        hint="A bright, clear photo helps shoppers pick your product faster."
+        hint={
+          mode === "create"
+            ? `Upload a unique photo for this product. It will be added to ${storeName} under your logged-in account.`
+            : "Keep this product's photo or replace it with a unique image not used by another product."
+        }
+        done={imageReady}
       >
         <div
           onDragOver={(event) => {
@@ -443,7 +492,13 @@ export function ProductForm({
                   </label>
                   <button
                     type="button"
-                    onClick={() => setImage("")}
+                    onClick={() => {
+                      setImage("");
+                      setErrors((previous) => ({
+                        ...previous,
+                        image: undefined,
+                      }));
+                    }}
                     disabled={busy}
                     className="inline-flex h-10 items-center gap-1.5 rounded-full border border-border bg-background px-4 text-xs font-bold text-rose-600 transition-colors hover:border-rose-200 hover:bg-rose-50 disabled:opacity-60"
                   >
@@ -472,8 +527,9 @@ export function ProductForm({
                 {uploading ? "Uploading image…" : "Upload product image"}
               </span>
               <span className="mt-1 max-w-xs text-[11px] leading-relaxed text-muted-foreground">
-                Click to browse or drag &amp; drop a JPG or PNG up to 8 MB. No
-                photo? The category emoji is shown instead.
+                Click to browse or drag &amp; drop a JPG or PNG up to 8 MB.
+                Required: each product must have its own unique photo not used
+                by another product.
               </span>
               <span className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-full bg-brand-deep px-4 text-[11px] font-bold text-white shadow-md shadow-emerald-950/15">
                 <Upload className="size-3.5" />
@@ -491,6 +547,7 @@ export function ProductForm({
             className="sr-only"
           />
         </div>
+        {errors.image && <FieldError>{errors.image}</FieldError>}
       </FormSection>
 
       {/* 2. Category */}
@@ -574,7 +631,7 @@ export function ProductForm({
                 />
               </div>
               <p className="mt-1.5 text-[11px] text-muted-foreground">
-                Your assigned store — added automatically.
+                Your logged-in account&apos;s store — linked automatically.
               </p>
             </div>
 
@@ -853,7 +910,7 @@ export function ProductForm({
         <div className="flex flex-col-reverse gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
             <div className="flex gap-1">
-              {[detailsReady, pricingReady, inventoryReady].map(
+              {[imageReady, detailsReady, pricingReady, inventoryReady].map(
                 (ready, index) => (
                   <span
                     key={index}
@@ -866,7 +923,7 @@ export function ProductForm({
               )}
             </div>
             <span className="text-[11px] font-bold text-muted-foreground">
-              {readyCount} of 3 details ready
+              {readyCount} of 4 details ready
             </span>
           </div>
 
@@ -921,13 +978,15 @@ export function ProductForm({
 
       <aside className="space-y-5 xl:sticky xl:top-24">
         {/* Live storefront preview */}
-        <div className="rounded-[2rem] border border-border/70 bg-card p-4 shadow-xl shadow-emerald-950/5">
-          <div className="flex items-center justify-between gap-2 px-1">
+        <div className="relative overflow-hidden rounded-[2rem] border border-border/70 bg-card/90 p-4 shadow-xl shadow-emerald-950/5 backdrop-blur-sm">
+          <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/35 to-transparent" />
+          <div aria-hidden className="pointer-events-none absolute -right-10 -top-10 size-28 rounded-full bg-lime-300/20 blur-2xl" />
+          <div className="relative flex items-center justify-between gap-2 px-1">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-primary">
               <Eye className="size-3.5" />
               Live preview
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[10px] font-bold text-emerald-700">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[10px] font-bold text-emerald-700 ring-1 ring-emerald-500/15">
               <span className="relative flex size-1.5">
                 <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
                 <span className="relative inline-flex size-1.5 rounded-full bg-emerald-500" />
@@ -1036,9 +1095,10 @@ export function ProductForm({
               </span>
               <span>
                 <strong className="text-foreground/80">
-                  Use a bright photo.
+                  Use a unique photo.
                 </strong>{" "}
-                Clear, well-lit images help shoppers decide faster.
+                Each product needs its own clear image — photos already used by
+                another product are rejected.
               </span>
             </li>
             <li className="flex gap-2.5">

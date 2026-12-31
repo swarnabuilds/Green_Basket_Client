@@ -2,12 +2,10 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
-import { Navbar } from "@/components/layout/navbar";
-import { SiteFooter } from "@/components/layout/site-footer";
-import { MotionProvider, RouteTransition } from "@/components/motion-ui";
+import { AppLayout } from "@/components/layout/app-layout";
+import { MotionProvider } from "@/components/motion-ui";
 import { ThemeProvider, themeInitScript } from "@/components/theme-provider";
 import { ToastProvider } from "@/components/toast-provider";
-import { AiAssistantWidget } from "@/components/assistant/ai-assistant-widget";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -42,12 +40,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <ThemeProvider>
           <MotionProvider>
             <ToastProvider>
-              <Navbar />
-              <main className="flex-1">
-                <RouteTransition>{children}</RouteTransition>
-              </main>
-              <SiteFooter />
-              <AiAssistantWidget />
+              <AppLayout>{children}</AppLayout>
             </ToastProvider>
           </MotionProvider>
         </ThemeProvider>

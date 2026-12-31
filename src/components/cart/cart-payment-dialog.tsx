@@ -6,7 +6,8 @@ import type { DeliveryInfo } from "@/lib/order-types";
 
 /**
  * Shown when the cart has no saved delivery address yet. Once submitted, the
- * cart starts a Stripe Checkout Session and redirects to Stripe's hosted page.
+ * cart starts a hosted checkout session and redirects to Stripe's or bKash's
+ * official payment page.
  */
 export function CartPaymentDialog({
   open,
@@ -15,6 +16,7 @@ export function CartPaymentDialog({
   submitting,
   error,
   total,
+  paymentMethod = "stripe",
   onConfirm,
 }: {
   open: boolean;
@@ -23,8 +25,11 @@ export function CartPaymentDialog({
   submitting: boolean;
   error: string | null;
   total: number;
+  paymentMethod?: "stripe" | "bkash";
   onConfirm: (delivery: DeliveryInfo) => void;
 }) {
+  const isBkash = paymentMethod === "bkash";
+
   return (
     <Modal
       open={open}
@@ -32,11 +37,15 @@ export function CartPaymentDialog({
         if (!submitting) onClose();
       }}
       title="Delivery details"
-      subtitle="Tell us where to deliver your order, then continue to Stripe's secure payment page."
+      subtitle={`Tell us where to deliver your order, then continue to ${isBkash ? "bKash's" : "Stripe's"} official payment page.`}
       maxWidth="max-w-xl"
     >
       <div className="mb-4 flex items-center justify-between rounded-2xl border border-border bg-secondary/50 px-4 py-3 text-xs font-semibold text-muted-foreground">
-        <span>Amount payable securely on Stripe</span>
+        <span>
+          {isBkash
+            ? "Order total (charged in BDT on bKash)"
+            : "Amount payable securely on Stripe"}
+        </span>
         <span className="text-sm font-extrabold text-brand-deep">
           {formatPrice(total)}
         </span>
@@ -46,7 +55,9 @@ export function CartPaymentDialog({
         submitting={submitting}
         formError={error}
         onSubmit={onConfirm}
-        submitLabel="Continue to secure payment"
+        submitLabel={
+          isBkash ? "Continue to bKash Checkout" : "Continue to Stripe Checkout"
+        }
       />
     </Modal>
   );

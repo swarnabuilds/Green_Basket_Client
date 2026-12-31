@@ -1,16 +1,18 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowRight,
   CalendarDays,
   ChartColumn,
+  Check,
   ChevronDown,
   CircleCheckBig,
   ClipboardList,
   Clock,
+  Copy,
   Inbox,
   LayoutDashboard,
   MapPin,
@@ -34,9 +36,8 @@ import {
 } from "lucide-react";
 import { ProfileEditor } from "@/components/dashboard/profile-editor";
 import { TrendAreaChart } from "@/components/dashboard/analytics-charts";
+import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import {
-  DashboardHero,
-  DashboardTabs,
   EmptyState,
   ErrorState,
   ListSkeleton,
@@ -48,6 +49,8 @@ import {
   StatCard,
   StatsSkeleton,
   StatusBadge,
+  WelcomeBanner,
+  formatDate,
   formatDateTime,
   formatNumber,
   orderMeta,
@@ -56,7 +59,7 @@ import {
 import { ProductForm } from "@/components/manager/product-form";
 import { useToast } from "@/components/toast-provider";
 import { getErrorMessage } from "@/lib/api-client";
-import { formatPrice } from "@/lib/format";
+import { formatPrice, getInitials } from "@/lib/format";
 import {
   createManagerProduct,
   deleteManagerProduct,
@@ -70,7 +73,7 @@ import {
   type ProductInput,
 } from "@/lib/manager-api";
 import type { Order, OrderStatus } from "@/lib/order-types";
-import type { ApiProduct } from "@/lib/product-api";
+import { getProducts, type ApiProduct } from "@/lib/product-api";
 import { useAsyncData } from "@/lib/use-async-data";
 import { cn } from "@/lib/utils";
 
@@ -81,7 +84,7 @@ type OrderFilter = "all" | OrderStatus;
 const BASE_TABS: DashboardTab<TabId>[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "store", label: "My Store", icon: Store },
-  { id: "add", label: "Add Products", icon: PackagePlus },
+  { id: "add", label: "Add Product", icon: PackagePlus },
   { id: "orders", label: "Manage Orders", icon: ClipboardList },
   { id: "profile", label: "Profile", icon: UserRound },
 ];
@@ -385,32 +388,30 @@ function StoreProductCard({
           </p>
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-2 border-t border-border/60 pt-3">
+        <div className="mt-4 grid grid-cols-[1fr_auto] gap-2 border-t border-border/60 pt-3">
           <button
             type="button"
             disabled={pending}
             onClick={onEdit}
-            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-border bg-background text-xs font-bold text-brand-deep transition-colors hover:border-primary/30 hover:bg-secondary disabled:cursor-wait disabled:opacity-60"
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-border bg-background px-4 text-xs font-bold text-brand-deep transition-colors hover:border-primary/30 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:cursor-wait disabled:opacity-60"
           >
-            {pending ? (
-              <Spinner className="size-3.5" />
-            ) : (
-              <Pencil className="size-3.5" />
-            )}
-            Edit
+            <Pencil className="size-3.5" />
+            Edit product
           </button>
           <button
             type="button"
             disabled={pending}
             onClick={onDelete}
-            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-rose-500/10 text-xs font-bold text-rose-600 transition-colors hover:bg-rose-500/15 disabled:cursor-wait disabled:opacity-60"
+            aria-label={`Delete ${product.name}`}
+            title={`Delete ${product.name}`}
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-rose-200/70 bg-rose-50/50 px-4 text-xs font-bold text-rose-600 transition-colors hover:border-rose-300 hover:bg-rose-100/80 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/30 disabled:cursor-wait disabled:opacity-60"
           >
             {pending ? (
               <Spinner className="size-3.5" />
             ) : (
               <Trash2 className="size-3.5" />
             )}
-            {pending ? "Working…" : "Delete"}
+            Delete
           </button>
         </div>
       </div>
@@ -418,124 +419,357 @@ function StoreProductCard({
   );
 }
 
+const ORDER_ITEMS_PREVIEW_COUNT = 3;
+const ADDRESS_COLLAPSE_LENGTH = 90;
+
+function getOrderAccentRail(order: Order) {
+  if (order.status === "cancelled" || order.paymentStatus === "failed") {
+    return "bg-rose-500";
+  }
+  if (order.status === "delivered") {
+    return "bg-emerald-500";
+  }
+  if (
+    order.status === "out_for_delivery" ||
+    order.status === "shipped" ||
+    order.status === "ready_for_delivery"
+  ) {
+    return "bg-sky-500";
+  }
+  // pending, confirmed, processing
+  return "bg-amber-500";
+}
+
+async function copyToClipboard(text: string) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Fall back to a temporary textarea for non-secure contexts.
+  }
+
+  try {
+    const textarea = document.createElement("textarea");
+    textarea.value = text;
+    textarea.setAttribute("readonly", "");
+    textarea.style.position = "fixed";
+    textarea.style.opacity = "0";
+    document.body.appendChild(textarea);
+    textarea.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(textarea);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
 function ManagerOrderCard({
   order,
   updating,
   onStatusChange,
+  canDelete = false,
+  deleting = false,
+  onDelete,
 }: {
   order: Order;
   updating: boolean;
   onStatusChange: (status: OrderStatus) => void;
+  canDelete?: boolean;
+  deleting?: boolean;
+  onDelete?: () => void | Promise<void>;
 }) {
+  const { toast } = useToast();
+  const [copied, setCopied] = useState(false);
+  const [itemsExpanded, setItemsExpanded] = useState(false);
+  const [addressExpanded, setAddressExpanded] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  const railClass = getOrderAccentRail(order);
+  const orderLabel = order.orderNumber || order.id.slice(-8).toUpperCase();
+  const itemCount =
+    order.itemsCount ||
+    order.items.reduce((sum, item) => sum + (item.quantity || 0), 0);
+  const hasManyItems = order.items.length > ORDER_ITEMS_PREVIEW_COUNT;
+  const visibleItems =
+    itemsExpanded || !hasManyItems
+      ? order.items
+      : order.items.slice(0, ORDER_ITEMS_PREVIEW_COUNT);
+  const address = order.delivery?.address ?? "";
+  const addressCollapsible = address.length > ADDRESS_COLLAPSE_LENGTH;
+  // Delete Order is only offered when the caller passes both an explicit
+  // role/ownership permission and a permitted delete handler.
+  const showDeleteAction = Boolean(canDelete && onDelete);
+
+  const handleCopyOrderId = async () => {
+    const ok = await copyToClipboard(orderLabel);
+    if (!ok) {
+      toast({
+        variant: "error",
+        title: "Could not copy order ID",
+        description: "Please select the order ID and copy it manually.",
+      });
+      return;
+    }
+    setCopied(true);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
+    toast({
+      variant: "success",
+      title: "Order ID copied",
+      description: `${orderLabel} is ready to paste.`,
+    });
+  };
+
   return (
-    <article className="animate-fade-up rounded-3xl border border-border/70 bg-card p-4 shadow-sm sm:p-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
+    <>
+      <article
+        aria-busy={updating || deleting}
+        className="animate-fade-up group relative overflow-hidden rounded-[24px] border border-border/70 bg-card shadow-sm shadow-emerald-950/5 transition-all duration-300 hover:-translate-y-0.5 hover:border-border hover:shadow-xl hover:shadow-emerald-950/10"
+      >
+      {/* Left 4px status accent rail */}
+      <span
+        aria-hidden
+        className={cn("absolute inset-y-0 left-0 z-10 w-1", railClass)}
+      />
+
+      {/* Header */}
+      <div className="flex flex-col gap-4 py-5 pl-6 pr-5 sm:pl-7 sm:pr-6 lg:flex-row lg:items-start lg:justify-between">
+        <div className="min-w-0 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-base font-extrabold text-brand-deep">
-              {order.orderNumber}
+            <h3 className="font-mono text-base font-bold tracking-tight text-brand-deep tabular-nums sm:text-lg">
+              {orderLabel}
             </h3>
+            <button
+              type="button"
+              onClick={handleCopyOrderId}
+              aria-label={
+                copied
+                  ? `Order ID ${orderLabel} copied`
+                  : `Copy order ID ${orderLabel}`
+              }
+              title="Copy order ID"
+              className={cn(
+                "grid size-7 place-items-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30",
+                copied
+                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600"
+                  : "border-border/70 bg-secondary/50 text-muted-foreground hover:border-primary/30 hover:bg-secondary hover:text-brand-deep",
+              )}
+            >
+              {copied ? (
+                <Check className="size-3.5" />
+              ) : (
+                <Copy className="size-3.5" />
+              )}
+            </button>
             <StatusBadge status={order.status} />
             <PaymentBadge status={order.paymentStatus} />
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-foreground/75">
-              <UserRound className="size-3.5 text-primary" />
-              {order.customerName}
+
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
+            <span className="inline-flex min-w-0 items-center gap-2 font-semibold text-foreground/85">
+              <span
+                className="grid size-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-emerald-500/20 to-lime-500/20 text-[10px] font-extrabold tracking-wide text-emerald-700 ring-1 ring-emerald-500/20"
+                aria-hidden
+              >
+                {getInitials(order.customerName)}
+              </span>
+              <span className="truncate" title={order.customerName}>
+                {order.customerName}
+              </span>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <CalendarDays className="size-3.5" />
-              {formatDateTime(order.createdAt)}
+              <CalendarDays className="size-3.5 text-muted-foreground/80" />
+              <time dateTime={order.createdAt ?? undefined}>
+                {formatDate(order.createdAt)}
+              </time>
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              <ShoppingBag className="size-3.5" />
-              {order.itemsCount} {order.itemsCount === 1 ? "item" : "items"}
+            <span className="inline-flex items-center gap-1.5 tabular-nums">
+              <ShoppingBag className="size-3.5 text-muted-foreground/80" />
+              {itemCount} {itemCount === 1 ? "item" : "items"}
             </span>
           </div>
         </div>
-        <div className="flex shrink-0 items-center justify-between gap-3 sm:flex-col sm:items-end">
-          <p className="text-xl font-extrabold tracking-tight text-brand-deep">
+
+        <div className="flex shrink-0 items-center justify-between gap-3 lg:flex-col lg:items-end lg:justify-start lg:gap-1.5">
+          <p className="text-2xl font-extrabold tracking-tight text-brand-deep tabular-nums">
             {formatPrice(order.total)}
           </p>
-          {order.transactionId && (
-            <p className="font-mono text-[10px] font-semibold text-muted-foreground">
-              {order.transactionId}
-            </p>
-          )}
+          <span
+            title={order.transactionId || "No transaction ID yet"}
+            className="inline-flex max-w-full items-center gap-1.5 rounded-md bg-secondary/80 px-2 py-1 font-mono text-[10px] font-semibold text-muted-foreground ring-1 ring-inset ring-border/60"
+          >
+            <span className="text-[9px] font-bold uppercase tracking-wider opacity-75">
+              TXN
+            </span>
+            <span className="max-w-[13rem] truncate">
+              {order.transactionId || "—"}
+            </span>
+          </span>
         </div>
       </div>
 
-      <div className="mt-4 grid gap-3 rounded-2xl border border-border/60 bg-background/60 p-3.5 lg:grid-cols-[1.15fr_1fr]">
-        <ul className="space-y-2">
-          {order.items.map((item, index) => (
-            <li
-              key={`${item.productId}-${index}`}
-              className="flex items-center gap-2.5 text-xs"
-            >
-              <ProductThumb
-                image={item.image}
-                emoji={item.emoji}
-                alt={item.name}
-                className="size-9 rounded-xl"
-                emojiClassName="text-lg"
-              />
-              <span className="min-w-0 flex-1 truncate font-semibold text-foreground/80">
-                {item.name}
+      {/* Bento body */}
+      <div className="mb-5 ml-5 mr-5 rounded-2xl border border-border/60 bg-secondary/35 p-4 sm:ml-6 sm:mr-6 sm:p-5">
+        <div className="grid gap-5 lg:grid-cols-[1.15fr_1fr] lg:gap-0">
+          {/* Left: items */}
+          <div className="min-w-0 lg:pr-5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
+                Items in basket
+              </p>
+              <span className="text-[11px] font-semibold text-muted-foreground tabular-nums">
+                {order.items.length}{" "}
+                {order.items.length === 1 ? "product" : "products"}
               </span>
-              <span className="shrink-0 font-bold text-muted-foreground">
-                ×{item.quantity}
-              </span>
-              <span className="w-14 shrink-0 text-right font-bold text-brand-deep">
-                {formatPrice(item.lineTotal)}
-              </span>
-            </li>
-          ))}
-        </ul>
+            </div>
 
-        <div className="space-y-2 border-t border-dashed border-border pt-3 text-xs lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0">
-          {order.delivery ? (
-            <>
-              <p className="flex items-start gap-2 text-muted-foreground">
-                <MapPin className="mt-0.5 size-3.5 shrink-0 text-primary" />
-                <span className="leading-relaxed text-foreground/80">
-                  {order.delivery.address}
-                </span>
+            <ul className="mt-3 space-y-2">
+              {visibleItems.map((item, index) => (
+                <li
+                  key={`${item.productId}-${index}`}
+                  className="flex items-center gap-3 rounded-xl bg-card/90 px-2.5 py-2 ring-1 ring-border/50"
+                >
+                  <ProductThumb
+                    image={item.image}
+                    emoji={item.emoji}
+                    alt={item.name}
+                    className="size-10 rounded-lg"
+                    emojiClassName="text-lg"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p
+                      className="truncate text-xs font-bold text-brand-deep"
+                      title={item.name}
+                    >
+                      {item.name}
+                    </p>
+                    <p className="mt-0.5 text-[11px] font-medium text-muted-foreground tabular-nums">
+                      Qty{" "}
+                      <span className="font-bold text-foreground/80">
+                        ×{item.quantity}
+                      </span>{" "}
+                      · {formatPrice(item.price)} each
+                    </p>
+                  </div>
+                  <p className="shrink-0 text-xs font-extrabold text-brand-deep tabular-nums">
+                    {formatPrice(item.lineTotal)}
+                  </p>
+                </li>
+              ))}
+            </ul>
+
+            {hasManyItems && (
+              <button
+                type="button"
+                onClick={() => setItemsExpanded((open) => !open)}
+                aria-expanded={itemsExpanded}
+                className="mt-2.5 inline-flex items-center gap-1 rounded-full px-1 py-0.5 text-[11px] font-bold text-primary transition-colors hover:text-brand-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+              >
+                {itemsExpanded
+                  ? "Show fewer items"
+                  : `Show all ${order.items.length} items`}
+                <ChevronDown
+                  className={cn(
+                    "size-3.5 transition-transform duration-200",
+                    itemsExpanded && "rotate-180",
+                  )}
+                />
+              </button>
+            )}
+          </div>
+
+          {/* Right: delivery & totals with dashed desktop split */}
+          <div className="min-w-0 border-t border-dashed border-border pt-4 text-xs lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
+            {order.delivery ? (
+              <div className="space-y-2.5">
+                <div className="flex items-start gap-2">
+                  <MapPin className="mt-0.5 size-3.5 shrink-0 text-primary" />
+                  <div className="min-w-0 flex-1">
+                    <p
+                      className={cn(
+                        "leading-relaxed text-foreground/80",
+                        !addressExpanded && "line-clamp-2",
+                      )}
+                    >
+                      {address}
+                    </p>
+                    {addressCollapsible && (
+                      <button
+                        type="button"
+                        onClick={() => setAddressExpanded((open) => !open)}
+                        aria-expanded={addressExpanded}
+                        className="mt-1 text-[11px] font-bold text-primary hover:underline focus-visible:outline-none"
+                      >
+                        {addressExpanded ? "Show less" : "Expand address"}
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <p className="flex items-center gap-2 text-muted-foreground">
+                  <Phone className="size-3.5 shrink-0 text-primary" />
+                  <span className="font-semibold text-foreground/80 tabular-nums">
+                    {order.delivery.contactNumber}
+                  </span>
+                </p>
+                <p className="flex items-center gap-2 text-muted-foreground">
+                  <UserRound className="size-3.5 shrink-0 text-primary" />
+                  <span className="truncate text-foreground/80">
+                    <span className="text-muted-foreground">Recipient: </span>
+                    <span className="font-semibold">{order.delivery.name}</span>
+                  </span>
+                </p>
+              </div>
+            ) : (
+              <p className="text-muted-foreground">
+                No delivery details stored for this order.
               </p>
-              <p className="flex items-center gap-2 text-muted-foreground">
-                <Phone className="size-3.5 shrink-0 text-primary" />
-                <span className="font-semibold text-foreground/80">
-                  {order.delivery.contactNumber}
-                </span>
-              </p>
-              <p className="flex items-center gap-2 text-muted-foreground">
-                <UserRound className="size-3.5 shrink-0 text-primary" />
-                <span>{order.delivery.name}</span>
-              </p>
-            </>
-          ) : (
-            <p className="text-muted-foreground">
-              No delivery details stored for this order.
-            </p>
-          )}
-          <div className="flex items-center justify-between gap-2 pt-1 text-[11px] text-muted-foreground">
-            <span>Subtotal {formatPrice(order.subtotal)}</span>
-            <span>
-              Delivery{" "}
-              {order.deliveryFee === 0 ? "Free" : formatPrice(order.deliveryFee)}
-            </span>
+            )}
+
+            <dl className="mt-3.5 space-y-1.5 border-t border-border/70 pt-3 text-[11px]">
+              <div className="flex items-center justify-between gap-3 text-muted-foreground">
+                <dt>Subtotal</dt>
+                <dd className="font-semibold text-foreground/80 tabular-nums">
+                  {formatPrice(order.subtotal)}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3 text-muted-foreground">
+                <dt>Delivery</dt>
+                <dd className="font-semibold text-foreground/80 tabular-nums">
+                  {order.deliveryFee === 0
+                    ? "Free"
+                    : formatPrice(order.deliveryFee)}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3 pt-1.5 text-xs font-extrabold text-brand-deep">
+                <dt>Total</dt>
+                <dd className="tabular-nums">{formatPrice(order.total)}</dd>
+              </div>
+            </dl>
           </div>
         </div>
       </div>
 
-      <div className="mt-4 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-[11px] font-medium text-muted-foreground">
-          <Clock className="mr-1 inline size-3.5 text-primary" />
-          Updated {formatDateTime(order.updatedAt)}
+      {/* Footer */}
+      <div className="flex flex-col gap-3 border-t border-border/60 bg-secondary/20 py-3.5 pl-6 pr-5 sm:flex-row sm:items-center sm:justify-between sm:pl-7 sm:pr-6">
+        <p className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+          <Clock className="size-3.5 text-primary" />
+          Updated {formatDateTime(order.updatedAt || order.createdAt)}
         </p>
-        <div className="flex items-center gap-2">
+
+        <div className="flex flex-wrap items-center gap-2.5">
           <label
             htmlFor={`order-status-${order.id}`}
-            className="text-[11px] font-bold text-foreground/75"
+            className="text-[11px] font-bold text-muted-foreground"
           >
             Order status
           </label>
@@ -544,10 +778,11 @@ function ManagerOrderCard({
               id={`order-status-${order.id}`}
               value={order.status}
               disabled={updating}
+              aria-busy={updating}
               onChange={(event) =>
                 onStatusChange(event.target.value as OrderStatus)
               }
-              className="h-10 cursor-pointer appearance-none rounded-full border border-border bg-background pl-4 pr-9 text-xs font-bold text-brand-deep outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10 disabled:cursor-wait disabled:opacity-60"
+              className="h-9 cursor-pointer appearance-none rounded-full border border-border bg-background pl-3.5 pr-9 text-xs font-bold text-brand-deep shadow-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10 disabled:cursor-wait disabled:opacity-60"
             >
               {MANAGER_ORDER_STATUSES.map((status) => (
                 <option key={status} value={status}>
@@ -563,9 +798,73 @@ function ManagerOrderCard({
               )}
             </span>
           </div>
+
+          {showDeleteAction && (
+            <button
+              type="button"
+              disabled={deleting || updating}
+              onClick={() => setConfirmDeleteOpen(true)}
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-rose-200/70 bg-rose-50/50 px-3.5 text-xs font-bold text-rose-600 transition-colors hover:border-rose-300 hover:bg-rose-100/80 disabled:cursor-wait disabled:opacity-60"
+            >
+              <Trash2 className="size-3.5" />
+              Delete Order
+            </button>
+          )}
         </div>
       </div>
-    </article>
+
+      </article>
+
+      {/* Guarded Delete Order confirmation (rendered outside card transforms) */}
+      {showDeleteAction && (
+        <Modal
+          open={confirmDeleteOpen}
+          onClose={() => {
+            if (!deleting) setConfirmDeleteOpen(false);
+          }}
+          title="Delete this order?"
+          subtitle={`Order ${orderLabel} (${formatPrice(order.total)}) will be permanently removed.`}
+          maxWidth="max-w-md"
+        >
+          <div className="space-y-5">
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Are you sure you want to delete the order from{" "}
+              <span className="font-bold text-brand-deep">
+                {order.customerName}
+              </span>
+              ? Prefer cancelling an order via its status so payment and stock
+              records stay consistent.
+            </p>
+            <div className="flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                autoFocus
+                onClick={() => setConfirmDeleteOpen(false)}
+                disabled={deleting}
+                className="inline-flex h-10 items-center justify-center rounded-full border border-border bg-background px-5 text-xs font-bold text-brand-deep transition-colors hover:bg-secondary disabled:opacity-60"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  void onDelete?.();
+                }}
+                disabled={deleting}
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-rose-600 px-5 text-xs font-bold text-white transition-colors hover:bg-rose-700 disabled:cursor-wait disabled:opacity-60"
+              >
+                {deleting ? (
+                  <Spinner className="size-3.5" />
+                ) : (
+                  <Trash2 className="size-3.5" />
+                )}
+                Delete Order
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </>
   );
 }
 
@@ -591,6 +890,7 @@ export function ManagerDashboard({
     null,
   );
   const [deleting, setDeleting] = useState(false);
+  const [catalogImages, setCatalogImages] = useState<string[]>([]);
   const [pendingProductIds, setPendingProductIds] = useState<string[]>([]);
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
   const [addFormKey, setAddFormKey] = useState(0);
@@ -677,6 +977,33 @@ export function ManagerDashboard({
 
   const products = storeData?.products;
   const storeProducts = useMemo(() => products ?? [], [products]);
+
+  useEffect(() => {
+    let cancelled = false;
+    getProducts()
+      .then((items) => {
+        if (cancelled) return;
+        setCatalogImages(
+          items
+            .map((item) => item.image)
+            .filter((url): url is string => Boolean(url)),
+        );
+      })
+      .catch(() => {
+        // Server-side unique image check still protects against duplicates.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, storeProducts]);
+
+  const existingImages = useMemo(() => {
+    const urls = new Set<string>(catalogImages);
+    for (const item of storeProducts) {
+      if (item.image) urls.add(item.image);
+    }
+    return Array.from(urls);
+  }, [catalogImages, storeProducts]);
   const filteredStoreProducts = useMemo(() => {
     const query = storeSearch.trim().toLowerCase();
     if (!query) return storeProducts;
@@ -700,66 +1027,64 @@ export function ManagerDashboard({
     value: string;
     hint: string;
     icon: LucideIcon;
-    tint: string;
-    featured?: boolean;
+    theme: "blue" | "orange" | "mint" | "rose";
   }[] = stats
     ? [
-        {
-          label: "Total Sales",
-          value: formatPrice(stats.totalSales),
-          hint: "From paid orders",
-          icon: Wallet,
-          tint: "from-emerald-500 to-lime-400",
-          featured: true,
-        },
-        {
-          label: "Total Orders",
-          value: formatNumber(stats.totalOrders),
-          hint: "All orders received",
-          icon: ShoppingBag,
-          tint: "from-sky-500 to-cyan-400",
-        },
-        {
-          label: "Pending Orders",
-          value: formatNumber(stats.pendingOrders),
-          hint: "Waiting for confirmation",
-          icon: Clock,
-          tint: "from-amber-500 to-orange-400",
-        },
-        {
-          label: "Completed Orders",
-          value: formatNumber(stats.completedOrders),
-          hint: "Delivered to customers",
-          icon: CircleCheckBig,
-          tint: "from-emerald-500 to-teal-400",
-        },
         {
           label: "Total Products",
           value: formatNumber(stats.totalProducts),
           hint: "Listed in your store",
           icon: Package,
-          tint: "from-violet-500 to-purple-400",
+          theme: "blue",
         },
         {
           label: "Available Products",
           value: formatNumber(stats.availableProducts),
           hint: "In stock right now",
           icon: PackageCheck,
-          tint: "from-teal-500 to-emerald-400",
+          theme: "orange",
         },
         {
           label: "Low Stock Products",
           value: formatNumber(stats.lowStockProducts),
           hint: "5 or fewer remaining",
           icon: TriangleAlert,
-          tint: "from-orange-500 to-amber-400",
+          theme: "mint",
         },
         {
           label: "Out of Stock Products",
           value: formatNumber(stats.outOfStockProducts),
           hint: "Needs restocking now",
           icon: PackageX,
-          tint: "from-rose-500 to-red-400",
+          theme: "rose",
+        },
+        {
+          label: "Total Orders",
+          value: formatNumber(stats.totalOrders),
+          hint: "All orders received",
+          icon: ShoppingBag,
+          theme: "blue",
+        },
+        {
+          label: "Pending Orders",
+          value: formatNumber(stats.pendingOrders),
+          hint: "Waiting for confirmation",
+          icon: Clock,
+          theme: "orange",
+        },
+        {
+          label: "Completed Orders",
+          value: formatNumber(stats.completedOrders),
+          hint: "Delivered to customers",
+          icon: CircleCheckBig,
+          theme: "mint",
+        },
+        {
+          label: "Total Sales",
+          value: formatPrice(stats.totalSales),
+          hint: "From paid orders",
+          icon: Wallet,
+          theme: "rose",
         },
       ]
     : [];
@@ -903,28 +1228,34 @@ export function ManagerDashboard({
   const handleDeleteProduct = async () => {
     if (!deletingProduct || deleting) return;
     const target = deletingProduct;
+    const previousStoreData = storeQuery.data;
+
     setDeleting(true);
-    markProductPending(target.id, true);
+    // Remove from local state right away so the card disappears without a reload.
+    storeQuery.setData((previous) =>
+      previous
+        ? {
+            ...previous,
+            products: previous.products.filter(
+              (item) => item.id !== target.id,
+            ),
+          }
+        : previous,
+    );
+
     try {
       const result = await deleteManagerProduct(target.id);
-      storeQuery.setData((previous) =>
-        previous
-          ? {
-              ...previous,
-              products: previous.products.filter(
-                (product) => product.id !== target.id,
-              ),
-            }
-          : previous,
-      );
       setDeletingProduct(null);
       toast({
         variant: "success",
         title: "Product deleted",
-        description: result.message,
+        description:
+          result.message || `${target.name} has been removed from your store.`,
       });
       refreshOverview();
     } catch (error) {
+      // Restore the previous list if the server could not delete the item.
+      storeQuery.setData(() => previousStoreData);
       toast({
         variant: "error",
         title: "Could not delete product",
@@ -935,7 +1266,6 @@ export function ManagerDashboard({
       });
     } finally {
       setDeleting(false);
-      markProductPending(target.id, false);
     }
   };
 
@@ -985,58 +1315,58 @@ export function ManagerDashboard({
     (product) => product.stock <= 0,
   ).length;
 
+  const welcomeSection = (
+    <WelcomeBanner
+      eyebrow="STORE MANAGER DASHBOARD"
+      showRealTimeBadge
+      title={`Welcome back, ${firstName}!`}
+      description="Manage your store, products, inventory, and customer orders from one place."
+      image="https://images.unsplash.com/photo-1488459716781-31db52582fe9?auto=format&fit=crop&w=900&q=85"
+      meta={
+        storeName ? (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[11px] font-bold text-[#064E3B] shadow-sm ring-1 ring-[#15803D]/15">
+            <Store className="size-3.5 text-[#15803D]" />
+            {storeName}
+          </span>
+        ) : null
+      }
+      actions={
+        <>
+          <button
+            type="button"
+            onClick={handleRefresh}
+            disabled={activeLoading}
+            className="inline-flex h-11 items-center gap-2 rounded-full border border-[#15803D]/20 bg-white px-5 text-xs font-bold text-[#064E3B] shadow-sm transition-all hover:-translate-y-0.5 hover:bg-[#F7FAF5] disabled:opacity-60"
+          >
+            <RefreshCw className={cn("size-4 text-[#15803D]", activeLoading && "animate-spin")} />
+            {activeLoading ? "Refreshing…" : "Refresh"}
+          </button>
+          <Link
+            href="/shop"
+            className="group inline-flex h-11 items-center gap-2 rounded-full bg-[#15803D] px-5 text-xs font-extrabold text-white shadow-lg shadow-emerald-900/15 transition-all hover:-translate-y-0.5 hover:bg-[#166534]"
+          >
+            View storefront
+            <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+          </Link>
+        </>
+      }
+    />
+  );
+
   return (
-    <div className="relative overflow-hidden">
-      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-        <div className="bg-grid-soft absolute inset-0 opacity-50" />
-      </div>
-
-      <div className="w-full px-4 py-8 sm:px-6 sm:py-10 lg:px-10 2xl:px-14">
-        <DashboardHero
-          eyebrow="Store Manager dashboard"
-          icon={Store}
-          title={`Welcome back, ${firstName}!`}
-          description={`Here's how ${storeName} is doing today — track orders, manage stock and keep customers happy.`}
-          userName={user.name ?? "Store Manager"}
-          userEmail={user.email ?? ""}
-          userImage={user.image}
-          roleLabel="Store Manager"
-          storeName={storeName}
-          image="https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=1800&q=80"
-          actions={
-            <>
-              <button
-                type="button"
-                onClick={handleRefresh}
-                disabled={activeLoading}
-                className="inline-flex h-11 items-center gap-2 rounded-full bg-white/15 px-4 text-xs font-bold text-white backdrop-blur transition-colors hover:bg-white/25 disabled:opacity-60"
-              >
-                <RefreshCw
-                  className={cn("size-4", activeLoading && "animate-spin")}
-                />
-                {activeLoading ? "Refreshing…" : "Refresh"}
-              </button>
-              <Link
-                href="/shop"
-                className="group inline-flex h-11 items-center gap-2 rounded-full bg-white px-5 text-xs font-extrabold text-brand-deep shadow-lg transition-all hover:-translate-y-0.5 hover:shadow-xl"
-              >
-                View storefront
-                <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
-              </Link>
-            </>
-          }
-        />
-
-        <div className="mt-6">
-          <DashboardTabs
-            tabs={tabs}
-            active={tab}
-            onChange={setTab}
-          />
-        </div>
-
-        <div className="mt-6">
-          <div key={tab} className="animate-fade-up">
+    <div className="relative">
+      <DashboardShell
+        roleLabel="Store Manager"
+        userName={user.name ?? "Store Manager"}
+        userEmail={user.email ?? ""}
+        userImage={user.image}
+        tabs={tabs}
+        active={tab}
+        onChange={setTab}
+        title={tabs.find((item) => item.id === tab)?.label ?? "Overview"}
+        welcome={welcomeSection}
+      >
+        <div key={tab} className="animate-fade-up">
               {/* ------------------------------ Overview ------------------------------ */}
               {tab === "overview" &&
                 (overviewQuery.loading && !overview ? (
@@ -1066,8 +1396,7 @@ export function ManagerDashboard({
                           value={card.value}
                           hint={card.hint}
                           icon={card.icon}
-                          tint={card.tint}
-                          featured={card.featured}
+                          theme={card.theme}
                           index={index}
                         />
                       ))}
@@ -1199,6 +1528,58 @@ export function ManagerDashboard({
                         )}
                       </div>
                     </div>
+
+                    <div className="rounded-3xl border border-[#1F2937]/[0.07] bg-white p-5 shadow-[0_12px_36px_-28px_rgba(6,78,59,0.35)] sm:p-6">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-[#15803D]">
+                            <Package className="size-3.5" />
+                            Inventory Overview
+                          </span>
+                          <h2 className="mt-1.5 text-lg font-extrabold text-[#064E3B]">
+                            Product Availability Summary
+                          </h2>
+                          <p className="mt-1 text-xs text-[#64748B]">
+                            Live stock health for {storeName}.
+                          </p>
+                        </div>
+                        <span className="rounded-full bg-[#F0FDF4] px-3 py-1.5 text-[11px] font-extrabold text-[#15803D]">
+                          {formatNumber(overview.stats.totalProducts)} total products
+                        </span>
+                      </div>
+                      <div className="mt-5 flex h-3 overflow-hidden rounded-full bg-[#F1F5F9]">
+                        {(() => {
+                          const total = Math.max(1, overview.stats.totalProducts);
+                          const available = (overview.stats.availableProducts / total) * 100;
+                          const low = (overview.stats.lowStockProducts / total) * 100;
+                          const out = (overview.stats.outOfStockProducts / total) * 100;
+                          return (
+                            <>
+                              <div className="bg-[#15803D] transition-all" style={{ width: `${available}%` }} />
+                              <div className="bg-[#F59E0B] transition-all" style={{ width: `${low}%` }} />
+                              <div className="bg-[#EF4444] transition-all" style={{ width: `${out}%` }} />
+                            </>
+                          );
+                        })()}
+                      </div>
+                      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                        {[
+                          { label: "Available", value: overview.stats.availableProducts, dot: "bg-[#15803D]" },
+                          { label: "Low stock", value: overview.stats.lowStockProducts, dot: "bg-[#F59E0B]" },
+                          { label: "Out of stock", value: overview.stats.outOfStockProducts, dot: "bg-[#EF4444]" },
+                        ].map((item) => (
+                          <div key={item.label} className="flex items-center justify-between rounded-2xl bg-[#F7FAF5] px-4 py-3">
+                            <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#64748B]">
+                              <span className={cn("size-2 rounded-full", item.dot)} />
+                              {item.label}
+                            </span>
+                            <span className="text-sm font-extrabold text-[#064E3B]">
+                              {formatNumber(item.value)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
                   </div>
                 ) : null)}
 
@@ -1224,34 +1605,33 @@ export function ManagerDashboard({
                   />
                 ) : storeData ? (
                   <div className="space-y-5">
-                    <div className="rounded-3xl border border-border/70 bg-card p-5 shadow-sm sm:p-6">
-                      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                    <div className="relative overflow-hidden rounded-[2rem] border border-border/70 bg-card/90 p-5 shadow-sm backdrop-blur-sm sm:p-6">
+                      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/35 to-transparent" />
+                      <div aria-hidden className="pointer-events-none absolute -right-16 -top-16 size-40 rounded-full bg-emerald-300/15 blur-3xl" />
+                      <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
                         <div>
-                          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
+                          <span className="inline-flex items-center gap-2 rounded-full border border-primary/15 bg-primary/5 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
                             <Store className="size-3.5" />
                             My store
                           </span>
-                          <h2 className="mt-1.5 text-xl font-extrabold tracking-tight text-brand-deep">
+                          <h2 className="mt-3 text-2xl font-extrabold tracking-tight text-brand-deep sm:text-3xl">
                             {storeData.store.name}
                           </h2>
-                          <p className="mt-1 text-sm text-muted-foreground">
-                            Manage the products shoppers see from your store.
-                            Edits and removals go live instantly.
+                          <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
+                            Manage the products shoppers see from your store account. Add new items with a unique photo — edits go live instantly.
                           </p>
-                          <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-bold">
-                            <span className="rounded-full bg-secondary px-2.5 py-1 text-foreground/75">
-                              {storeProducts.length}{" "}
-                              {storeProducts.length === 1
-                                ? "product"
-                                : "products"}
+                          <div className="mt-4 flex flex-wrap gap-2 text-[11px] font-bold">
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1.5 text-foreground/75 ring-1 ring-border/60">
+                              <Package className="size-3.5 text-primary" />
+                              {storeProducts.length} {storeProducts.length === 1 ? "product" : "products"}
                             </span>
-                            <span className="rounded-full bg-emerald-500/15 px-2.5 py-1 text-emerald-700">
+                            <span className="rounded-full bg-emerald-500/10 px-3 py-1.5 text-emerald-700 ring-1 ring-emerald-500/15">
                               {inStockCount} in stock
                             </span>
-                            <span className="rounded-full bg-amber-500/15 px-2.5 py-1 text-amber-700">
+                            <span className="rounded-full bg-amber-500/10 px-3 py-1.5 text-amber-700 ring-1 ring-amber-500/15">
                               {lowStockCount} low stock
                             </span>
-                            <span className="rounded-full bg-rose-500/15 px-2.5 py-1 text-rose-700">
+                            <span className="rounded-full bg-rose-500/10 px-3 py-1.5 text-rose-700 ring-1 ring-rose-500/15">
                               {outOfStockCount} out of stock
                             </span>
                           </div>
@@ -1268,13 +1648,13 @@ export function ManagerDashboard({
                               }
                               placeholder="Search products or category"
                               aria-label="Search store products"
-                              className="h-11 w-full rounded-full border border-border bg-background pl-10 pr-4 text-sm outline-none transition placeholder:text-muted-foreground/70 focus:border-primary focus:ring-4 focus:ring-primary/10 sm:w-64"
+                              className="h-11 w-full rounded-full border border-border bg-background/80 pl-10 pr-4 text-sm outline-none transition placeholder:text-muted-foreground/70 focus:border-primary focus:ring-4 focus:ring-primary/10 sm:w-72"
                             />
                           </div>
                           <button
                             type="button"
                             onClick={() => setTab("add")}
-                            className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-brand-deep px-5 text-xs font-bold text-white transition-all hover:bg-primary"
+                            className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-brand-deep to-emerald-700 px-5 text-xs font-bold text-white shadow-lg shadow-emerald-950/15 transition-all hover:-translate-y-0.5 hover:shadow-xl"
                           >
                             <Plus className="size-4" />
                             Add product
@@ -1342,72 +1722,12 @@ export function ManagerDashboard({
               {/* ------------------------------ Add Products ------------------------------ */}
               {tab === "add" && (
                 <div className="space-y-6">
-                  <section className="relative overflow-hidden rounded-[2.25rem] bg-gradient-to-br from-teal-800 via-emerald-700 to-lime-600 p-6 text-white shadow-2xl shadow-emerald-950/20 sm:p-8">
-                    <div
-                      aria-hidden
-                      className="pointer-events-none absolute -right-16 -top-20 size-80 rounded-full bg-white/15 blur-3xl"
-                    />
-                    <div
-                      aria-hidden
-                      className="pointer-events-none absolute -bottom-24 left-1/4 size-80 rounded-full bg-lime-300/20 blur-3xl"
-                    />
-                    <div
-                      aria-hidden
-                      className="bg-dot-pattern pointer-events-none absolute inset-0 opacity-30"
-                    />
-
-                    <div className="relative flex flex-col gap-7 lg:flex-row lg:items-end lg:justify-between">
-                      <div className="max-w-xl">
-                        <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.14em] backdrop-blur">
-                          <PackagePlus className="size-3.5" />
-                          New listing
-                        </span>
-                        <h2 className="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl">
-                          Add a product to {storeName}
-                        </h2>
-                        <p className="mt-3 text-sm leading-relaxed text-white/75">
-                          Photo, category, price and stock in one simple form.
-                          Your product goes live in the shop the moment you hit
-                          Add Product.
-                        </p>
-                      </div>
-
-                      <dl className="grid grid-cols-3 gap-2.5 lg:shrink-0">
-                        <div className="rounded-2xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur">
-                          <dt className="text-[10px] font-bold uppercase tracking-[0.14em] text-white/60">
-                            Listed
-                          </dt>
-                          <dd className="mt-1 text-2xl font-extrabold tracking-tight">
-                            {storeData
-                              ? formatNumber(storeData.products.length)
-                              : "—"}
-                          </dd>
-                        </div>
-                        <div className="rounded-2xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur">
-                          <dt className="text-[10px] font-bold uppercase tracking-[0.14em] text-white/60">
-                            Low stock
-                          </dt>
-                          <dd className="mt-1 text-2xl font-extrabold tracking-tight text-amber-200">
-                            {storeData ? formatNumber(lowStockCount) : "—"}
-                          </dd>
-                        </div>
-                        <div className="rounded-2xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur">
-                          <dt className="text-[10px] font-bold uppercase tracking-[0.14em] text-white/60">
-                            Out of stock
-                          </dt>
-                          <dd className="mt-1 text-2xl font-extrabold tracking-tight text-rose-200">
-                            {storeData ? formatNumber(outOfStockCount) : "—"}
-                          </dd>
-                        </div>
-                      </dl>
-                    </div>
-                  </section>
-
                   <ProductForm
                     key={addFormKey}
                     mode="create"
                     showPreview
-                    storeName={storeName}
+                    storeName={storeData?.store.name ?? storeName}
+                    existingImages={existingImages}
                     onSubmit={handleCreateProduct}
                   />
                 </div>
@@ -1431,23 +1751,24 @@ export function ManagerDashboard({
                     showNavigation
                   />
                 ) : ordersData ? (
-                  <div className="space-y-5">
-                    <div className="rounded-3xl border border-border/70 bg-card p-4 shadow-sm sm:p-5">
-                      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                  <div className="space-y-5 pb-28">
+                    <div className="relative overflow-hidden rounded-[2rem] border border-border/70 bg-card/90 p-5 shadow-sm backdrop-blur-sm sm:p-6">
+                      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/35 to-transparent" />
+                      <div aria-hidden className="pointer-events-none absolute -right-16 -top-16 size-40 rounded-full bg-lime-300/15 blur-3xl" />
+                      <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
                         <div>
-                          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
+                          <span className="inline-flex items-center gap-2 rounded-full border border-primary/15 bg-primary/5 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
                             <ClipboardList className="size-3.5" />
                             Order queue
                           </span>
-                          <h2 className="mt-1.5 text-xl font-extrabold tracking-tight text-brand-deep">
+                          <h2 className="mt-3 text-2xl font-extrabold tracking-tight text-brand-deep sm:text-3xl">
                             Manage orders
                           </h2>
-                          <p className="mt-1 text-sm text-muted-foreground">
-                            Review incoming orders for {storeName} and keep
-                            customers updated on progress.
+                          <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
+                            Review incoming orders for {storeName} and keep customers updated with a smooth, real-time workflow.
                           </p>
                         </div>
-                        <div className="relative w-full lg:w-72">
+                        <div className="relative w-full lg:w-80">
                           <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                           <input
                             type="search"
@@ -1457,12 +1778,12 @@ export function ManagerDashboard({
                             }
                             placeholder="Search order #, customer or TXN"
                             aria-label="Search orders"
-                            className="h-11 w-full rounded-full border border-border bg-background pl-10 pr-4 text-sm outline-none transition placeholder:text-muted-foreground/70 focus:border-primary focus:ring-4 focus:ring-primary/10"
+                            className="h-11 w-full rounded-full border border-border bg-background/80 pl-10 pr-4 text-sm outline-none transition placeholder:text-muted-foreground/70 focus:border-primary focus:ring-4 focus:ring-primary/10"
                           />
                         </div>
                       </div>
 
-                      <div className="no-scrollbar mt-4 flex gap-1.5 overflow-x-auto pb-1">
+                      <div className="no-scrollbar mt-5 flex gap-2 overflow-x-auto pb-1">
                         <button
                           type="button"
                           onClick={() => setOrderFilter("all")}
@@ -1534,6 +1855,13 @@ export function ManagerDashboard({
                               onStatusChange={(status) =>
                                 handleStatusChange(order, status)
                               }
+                              canDelete={
+                                profileData?.user.role === "admin" &&
+                                Boolean(
+                                  order.storeId &&
+                                    order.storeId === profileData?.store?.id,
+                                )
+                              }
                             />
                           ))}
                         </div>
@@ -1575,9 +1903,8 @@ export function ManagerDashboard({
                     }}
                   />
                 ) : null)}
-          </div>
         </div>
-      </div>
+      </DashboardShell>
 
       {/* Edit product modal */}
       <Modal
@@ -1597,6 +1924,7 @@ export function ManagerDashboard({
             mode="edit"
             storeName={storeData?.store.name ?? storeName}
             initial={editingProduct}
+            existingImages={existingImages}
             onSubmit={handleUpdateProduct}
             onCancel={() => setEditingProduct(null)}
           />
@@ -1610,46 +1938,46 @@ export function ManagerDashboard({
           if (!deleting) setDeletingProduct(null);
         }}
         title="Delete this product?"
-        subtitle={
-          deletingProduct
-            ? `${deletingProduct.name} will be removed from your store and the shop.`
-            : undefined
-        }
+        subtitle="Please confirm before removing this listing."
         maxWidth="max-w-md"
       >
         {deletingProduct && (
           <div className="space-y-5">
-            <div className="flex items-start gap-3 rounded-2xl border border-rose-200/70 bg-rose-50/70 p-4">
+            <div className="flex items-start gap-3.5 rounded-2xl border border-rose-200/70 bg-rose-50/70 p-4">
               <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-rose-500/10 text-rose-600">
                 <Trash2 className="size-5" />
               </span>
-              <p className="text-xs leading-relaxed text-rose-800">
-                This action cannot be undone. Past orders that include this
-                product are not affected. If a customer has it in their basket,
-                it will be marked as unavailable.
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Delete{" "}
+                <span className="font-extrabold text-brand-deep">
+                  {deletingProduct.name}
+                </span>{" "}
+                from your store? It will also be removed from the shop. Past
+                orders that include this product are not affected.
               </p>
             </div>
             <div className="flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
               <button
                 type="button"
+                autoFocus
                 onClick={() => setDeletingProduct(null)}
                 disabled={deleting}
-                className="inline-flex h-11 items-center justify-center rounded-full border border-border bg-background px-6 text-xs font-bold text-brand-deep transition-colors hover:bg-secondary disabled:opacity-60"
+                className="inline-flex h-11 items-center justify-center rounded-full border border-border bg-background px-6 text-xs font-bold text-brand-deep transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:opacity-60"
               >
-                Keep product
+                Cancel
               </button>
               <button
                 type="button"
                 onClick={handleDeleteProduct}
                 disabled={deleting}
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-rose-600 px-6 text-xs font-bold text-white transition-colors hover:bg-rose-700 disabled:opacity-60"
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-rose-600 px-6 text-xs font-bold text-white shadow-sm shadow-rose-600/20 transition-colors hover:bg-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40 disabled:cursor-wait disabled:opacity-60"
               >
                 {deleting ? (
                   <Spinner className="size-3.5" />
                 ) : (
                   <Trash2 className="size-3.5" />
                 )}
-                {deleting ? "Deleting…" : "Delete product"}
+                {deleting ? "Deleting…" : "Delete Product"}
               </button>
             </div>
           </div>

@@ -11,6 +11,7 @@ import {
   CircleAlert,
   House,
   LayoutDashboard,
+  Leaf,
   Loader2,
   PackageOpen,
   RefreshCw,
@@ -302,7 +303,6 @@ export function Avatar({
       )}
     >
       {showImage ? (
-        // eslint-disable-next-line @next/next/no-img-element
         <img
           key={image ?? "avatar"}
           src={image ?? undefined}
@@ -349,7 +349,6 @@ export function ProductThumb({
       )}
     >
       {showImage ? (
-        // eslint-disable-next-line @next/next/no-img-element
         <img
           key={image ?? "product"}
           src={image ?? undefined}
@@ -364,6 +363,45 @@ export function ProductThumb({
   );
 }
 
+const STAT_CARD_THEMES = {
+  blue: {
+    card: "border-[#3B82F6]/25 bg-[linear-gradient(150deg,#EFF6FF_0%,#FFFFFF_78%)] hover:border-[#3B82F6]/45 hover:shadow-[#3B82F6]/15",
+    line: "via-[#3B82F6]/50",
+    glow: "bg-[#3B82F6]/[0.08]",
+    icon: "bg-[#3B82F6] shadow-[#3B82F6]/25",
+    pill: "bg-[#3B82F6]/10 text-[#1D4ED8]",
+    dot: "bg-[#3B82F6]",
+    arrow: "text-[#3B82F6]/60",
+  },
+  orange: {
+    card: "border-[#F59E0B]/30 bg-[linear-gradient(150deg,#FFF7ED_0%,#FFFFFF_78%)] hover:border-[#F59E0B]/50 hover:shadow-[#F59E0B]/15",
+    line: "via-[#F59E0B]/55",
+    glow: "bg-[#F59E0B]/[0.09]",
+    icon: "bg-[#F59E0B] shadow-[#F59E0B]/25",
+    pill: "bg-[#F59E0B]/12 text-[#B45309]",
+    dot: "bg-[#F59E0B]",
+    arrow: "text-[#F59E0B]/70",
+  },
+  mint: {
+    card: "border-[#14B8A6]/25 bg-[linear-gradient(150deg,#F0FDFA_0%,#FFFFFF_78%)] hover:border-[#14B8A6]/45 hover:shadow-[#14B8A6]/15",
+    line: "via-[#14B8A6]/50",
+    glow: "bg-[#14B8A6]/[0.08]",
+    icon: "bg-[#14B8A6] shadow-[#14B8A6]/25",
+    pill: "bg-[#14B8A6]/10 text-[#0F766E]",
+    dot: "bg-[#14B8A6]",
+    arrow: "text-[#14B8A6]/60",
+  },
+  rose: {
+    card: "border-[#EF4444]/25 bg-[linear-gradient(150deg,#FFF1F2_0%,#FFFFFF_78%)] hover:border-[#EF4444]/45 hover:shadow-[#EF4444]/15",
+    line: "via-[#EF4444]/50",
+    glow: "bg-[#EF4444]/[0.08]",
+    icon: "bg-[#EF4444] shadow-[#EF4444]/25",
+    pill: "bg-[#EF4444]/10 text-[#B91C1C]",
+    dot: "bg-[#EF4444]",
+    arrow: "text-[#EF4444]/60",
+  },
+} as const;
+
 export function StatCard({
   label,
   value,
@@ -371,6 +409,7 @@ export function StatCard({
   icon: Icon,
   tint,
   featured = false,
+  theme,
   index = 0,
 }: {
   label: string;
@@ -379,65 +418,118 @@ export function StatCard({
   icon: LucideIcon;
   tint?: string;
   featured?: boolean;
+  theme?: keyof typeof STAT_CARD_THEMES;
   index?: number;
 }) {
+  const pastel = theme ? STAT_CARD_THEMES[theme] : null;
+
   return (
     <div
       className={cn(
-        "animate-fade-up group relative overflow-hidden rounded-3xl border p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl",
-        featured
-          ? "border-emerald-900/40 bg-gradient-to-br from-slate-950 via-emerald-950 to-green-900 text-white shadow-emerald-950/15 hover:shadow-emerald-950/25"
-          : "border-border/70 bg-card hover:border-primary/25 hover:shadow-emerald-950/10",
+        "card-shine animate-fade-up group relative flex h-full flex-col overflow-hidden rounded-[1.5rem] border p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl",
+        pastel
+          ? pastel.card
+          : featured
+            ? "border-emerald-800/50 bg-gradient-to-br from-[#071f16] via-emerald-950 to-[#123d2a] text-white shadow-emerald-950/20 hover:shadow-emerald-950/35"
+            : "border-border/70 bg-card/90 backdrop-blur-sm hover:border-emerald-300/50 hover:shadow-emerald-900/10",
       )}
       style={{ animationDelay: `${(index ?? 0) * 45}ms` }}
     >
       <div
         aria-hidden
         className={cn(
-          "pointer-events-none absolute -right-10 -top-10 size-32 rounded-full blur-2xl transition-opacity duration-300 group-hover:opacity-100",
-          featured ? "bg-lime-400/25 opacity-70" : "bg-primary/10 opacity-0",
+          "pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent to-transparent",
+          pastel
+            ? pastel.line
+            : featured
+              ? "via-lime-300/70"
+              : "via-primary/40",
         )}
       />
+      <div
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute -right-10 -top-10 size-32 rounded-full blur-3xl transition-all duration-500 group-hover:scale-110 group-hover:opacity-100",
+          pastel
+            ? cn(pastel.glow, "opacity-70")
+            : featured
+              ? "bg-lime-400/20 opacity-80"
+              : "bg-emerald-400/10 opacity-0",
+        )}
+      />
+
       <div className="relative flex items-start justify-between gap-3">
         <span
           className={cn(
-            "grid size-11 place-items-center rounded-2xl bg-gradient-to-br text-white shadow-lg",
-            tint ?? "from-emerald-500 to-lime-400",
+            "grid size-11 place-items-center rounded-2xl bg-gradient-to-br text-white shadow-lg ring-1 ring-white/20",
+            pastel ? pastel.icon : (tint ?? "from-emerald-500 to-lime-400"),
           )}
         >
           <Icon className="size-5" />
         </span>
-        <ArrowUpRight
+        <span
           className={cn(
-            "size-4 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5",
-            featured ? "text-brand-lime/80" : "text-muted-foreground/50",
+            "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold tracking-wide",
+            pastel
+              ? pastel.pill
+              : featured
+                ? "bg-white/10 text-lime-200"
+                : "bg-secondary text-muted-foreground",
           )}
-        />
+        >
+          <span
+            className={cn(
+              "size-1.5 rounded-full",
+              pastel
+                ? pastel.dot
+                : featured
+                  ? "bg-lime-300 animate-soft-pulse"
+                  : "bg-emerald-400",
+            )}
+          />
+          Live
+        </span>
       </div>
+
       <p
         className={cn(
-          "relative mt-4 text-2xl font-extrabold tracking-tight sm:text-[1.7rem]",
-          featured ? "text-white" : "text-brand-deep",
+          "relative mt-4 text-[2rem] font-extrabold leading-none tracking-tight sm:text-[2.15rem]",
+          pastel ? "text-[#1F2937]" : featured ? "text-white" : "text-brand-deep",
         )}
       >
         {value}
       </p>
       <p
         className={cn(
-          "relative mt-1 text-sm font-bold",
-          featured ? "text-white/90" : "text-foreground/80",
+          "relative mt-2 text-sm font-bold",
+          pastel ? "text-[#1F2937]" : featured ? "text-white/90" : "text-foreground/85",
         )}
       >
         {label}
       </p>
-      <p
+      <div className="relative mt-auto flex items-center justify-between gap-3 pt-3">
+        <p
+          className={cn(
+            "text-[11px] font-medium leading-relaxed",
+            pastel ? "text-[#64748B]" : featured ? "text-white/55" : "text-muted-foreground",
+          )}
+        >
+          {hint}
+        </p>
+        <ArrowUpRight
+          className={cn(
+            "size-4 shrink-0 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5",
+            pastel ? pastel.arrow : featured ? "text-lime-300/80" : "text-primary/60",
+          )}
+        />
+      </div>
+      <div
+        aria-hidden
         className={cn(
-          "relative mt-1 text-[11px] font-medium",
-          featured ? "text-white/55" : "text-muted-foreground",
+          "pointer-events-none absolute inset-x-5 bottom-0 h-px bg-gradient-to-r from-transparent to-transparent",
+          pastel ? pastel.line : featured ? "via-lime-300/40" : "via-primary/25",
         )}
-      >
-        {hint}
-      </p>
+      />
     </div>
   );
 }
@@ -828,105 +920,240 @@ export function DashboardHero({
   image?: string;
 }) {
   return (
-    <section className="relative overflow-hidden rounded-[2.5rem] border border-white/10 bg-[#031a12] text-white shadow-[0_35px_90px_-40px_rgba(4,40,26,0.75)]">
-      {/* Full-bleed photography */}
+    <section className="relative overflow-hidden rounded-[2.25rem] border border-emerald-900/30 bg-[#041912] text-white shadow-[0_40px_100px_-45px_rgba(4,40,26,0.9)]">
+      {/* Full-bleed photography + aurora */}
       <div aria-hidden className="pointer-events-none absolute inset-0">
         <img
           src={image}
           alt=""
           loading="eager"
           decoding="async"
-          className="absolute inset-0 size-full object-cover opacity-55"
+          className="absolute inset-0 size-full object-cover opacity-35 saturate-[0.9]"
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#031a12] via-[#031a12]/90 to-[#031a12]/45" />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#031a12]/95 via-transparent to-[#031a12]/35" />
-        <div className="bg-dot-pattern absolute inset-0 opacity-30" />
-        <div className="absolute -left-16 -top-20 size-80 rounded-full bg-lime-400/20 blur-3xl" />
-        <div className="absolute -bottom-24 right-1/4 size-80 rounded-full bg-emerald-300/20 blur-3xl" />
-        <div className="absolute right-[-6rem] top-[-8rem] size-80 rounded-full bg-lime-300/15 blur-3xl" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#041912] via-[#041912]/92 to-[#062419]/55" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#03130e] via-transparent to-[#041912]/40" />
+        <div className="bg-dot-pattern absolute inset-0 opacity-25" />
+        <div className="bg-noise-soft absolute inset-0 mix-blend-soft-light" />
+        <div className="animate-aurora absolute -left-20 -top-24 size-96 rounded-full bg-lime-400/20 blur-3xl" />
+        <div className="animate-aurora-slow absolute -bottom-24 right-1/4 size-[28rem] rounded-full bg-emerald-400/15 blur-3xl" />
+        <div className="absolute right-[-8rem] top-[-8rem] size-96 rounded-full bg-teal-300/10 blur-3xl" />
+        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-lime-300/50 to-transparent" />
       </div>
 
-      <div className="relative grid gap-8 p-6 sm:p-8 lg:grid-cols-[1.2fr_0.8fr] lg:items-end lg:gap-10 lg:p-10">
-        <div className="min-w-0">
-          <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-lime-100 backdrop-blur-md">
-            <Icon className="size-3.5" />
+      <div className="relative p-5 sm:p-7 lg:p-9">
+        {/* Top command bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-lime-100 backdrop-blur-md">
+            <span className="grid size-5 place-items-center rounded-full bg-lime-300/15">
+              <Icon className="size-3 text-lime-300" />
+            </span>
             {eyebrow}
           </span>
-          <h1 className="mt-5 text-3xl font-extrabold leading-[1.06] tracking-tight sm:text-4xl lg:text-[2.75rem]">
-            {title}
-          </h1>
-          <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/75 sm:text-base">
-            {description}
-          </p>
 
-          <div className="mt-6 flex flex-wrap items-center gap-2.5">
-            <span className="inline-flex max-w-full items-center gap-2 rounded-full border border-white/15 bg-white/10 py-1.5 pl-1.5 pr-3.5 text-xs font-semibold backdrop-blur-md">
-              <Avatar
-                name={userName || "GreenBasket user"}
-                image={userImage}
-                className="size-7 rounded-full text-[10px] ring-2 ring-white/25"
-              />
-              <span className="truncate">
-                {userName}
-                {userEmail ? (
-                  <span className="hidden text-white/65 sm:inline">
-                    {" "}
-                    · {userEmail}
-                  </span>
-                ) : null}
-              </span>
+          <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/20 px-3 py-1.5 text-[10px] font-semibold text-white/70 backdrop-blur-md">
+            <span className="relative flex size-2">
+              <span className="absolute inline-flex size-full animate-ping rounded-full bg-lime-400 opacity-60" />
+              <span className="relative inline-flex size-2 rounded-full bg-lime-400" />
             </span>
-            <span className="rounded-full border border-white/15 bg-white/10 px-3.5 py-2 text-xs font-bold backdrop-blur-md">
-              {roleLabel}
-            </span>
-            {storeName && (
-              <span className="max-w-full truncate rounded-full border border-lime-300/25 bg-lime-300/10 px-3.5 py-2 text-xs font-bold text-lime-100 backdrop-blur-md">
-                {storeName}
-              </span>
-            )}
-          </div>
+            Live workspace
+            <Sparkles className="size-3 text-lime-300/80" />
+          </span>
         </div>
 
-        <div className="flex flex-col items-start gap-5 lg:items-end">
-          {/* Floating photo collage */}
-          <div
-            aria-hidden
-            className="pointer-events-none relative hidden h-44 w-full max-w-[320px] lg:block"
-          >
-            <div className="absolute right-0 top-0 h-40 w-56 -rotate-2 overflow-hidden rounded-[1.6rem] border-2 border-white/25 bg-white/10 p-1.5 shadow-2xl shadow-black/40 backdrop-blur-md transition-transform duration-500 hover:rotate-0">
-              <img
-                src={image}
-                alt=""
-                loading="lazy"
-                decoding="async"
-                className="size-full rounded-[1.25rem] object-cover"
-              />
+        <div className="mt-7 grid gap-7 lg:grid-cols-[1.15fr_0.85fr] lg:items-end lg:gap-10">
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-emerald-200/60">
+              GreenBasket command center
+            </p>
+            <h1 className="mt-3 text-3xl font-extrabold leading-[1.04] tracking-tight sm:text-4xl lg:text-[3rem]">
+              <span className="bg-gradient-to-r from-white via-emerald-50 to-lime-200 bg-clip-text text-transparent">
+                {title}
+              </span>
+            </h1>
+            <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/72 sm:text-[15px]">
+              {description}
+            </p>
+
+            <div className="mt-6 flex flex-wrap items-center gap-2.5">
+              <span className="inline-flex max-w-full items-center gap-2.5 rounded-2xl border border-white/12 bg-white/[0.07] py-1.5 pl-1.5 pr-4 text-xs font-semibold backdrop-blur-md">
+                <Avatar
+                  name={userName || "GreenBasket user"}
+                  image={userImage}
+                  className="size-8 rounded-xl text-[10px] ring-2 ring-white/20"
+                />
+                <span className="min-w-0">
+                  <span className="block truncate text-white">{userName}</span>
+                  {userEmail ? (
+                    <span className="block truncate text-[10px] font-medium text-white/55">
+                      {userEmail}
+                    </span>
+                  ) : null}
+                </span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/20 bg-emerald-400/10 px-3.5 py-2 text-xs font-bold text-emerald-100 backdrop-blur-md">
+                <span className="size-1.5 rounded-full bg-emerald-300" />
+                {roleLabel}
+              </span>
+              {storeName && (
+                <span className="max-w-full truncate rounded-full border border-lime-300/25 bg-lime-300/10 px-3.5 py-2 text-xs font-bold text-lime-100 backdrop-blur-md">
+                  {storeName}
+                </span>
+              )}
             </div>
-            <div className="absolute bottom-0 left-4 h-24 w-28 rotate-[-7deg] overflow-hidden rounded-2xl border-4 border-white bg-white shadow-2xl shadow-black/45 transition-transform duration-500 hover:rotate-0">
-              <img
-                src={DASHBOARD_HERO_DETAIL_ONE}
-                alt=""
-                loading="lazy"
-                decoding="async"
-                className="size-full rounded-xl object-cover"
-              />
-            </div>
-            <div className="absolute bottom-6 left-28 size-16 rotate-[8deg] overflow-hidden rounded-full border-[3px] border-white bg-white shadow-2xl shadow-black/45 transition-transform duration-500 hover:rotate-0">
-              <img
-                src={DASHBOARD_HERO_DETAIL_TWO}
-                alt=""
-                loading="lazy"
-                decoding="async"
-                className="size-full object-cover"
-              />
-            </div>
+
+            {actions && (
+              <div className="mt-7 flex flex-wrap items-center gap-3">
+                {actions}
+              </div>
+            )}
           </div>
 
-          {actions && (
-            <div className="flex shrink-0 flex-wrap items-center gap-3">
-              {actions}
+          <div className="relative mx-auto w-full max-w-[420px] lg:mx-0 lg:ml-auto">
+            <div className="glass-panel relative overflow-hidden rounded-[1.75rem] p-3 shadow-2xl shadow-black/30">
+              <div
+                aria-hidden
+                className="pointer-events-none absolute -right-10 -top-10 size-32 rounded-full bg-lime-400/20 blur-2xl"
+              />
+              <div className="relative overflow-hidden rounded-[1.25rem] border border-white/10">
+                <img
+                  src={image}
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                  className="h-44 w-full object-cover sm:h-52"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#041912]/85 via-[#041912]/10 to-transparent" />
+                <div className="absolute bottom-0 left-0 right-0 flex items-end justify-between gap-3 p-4">
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-lime-200/80">
+                      Today&apos;s focus
+                    </p>
+                    <p className="mt-1 text-sm font-bold text-white">
+                      Fresh. Fast. Under control.
+                    </p>
+                  </div>
+                  <span className="grid size-10 place-items-center rounded-2xl bg-white/10 text-lime-200 backdrop-blur-md ring-1 ring-white/15">
+                    <Icon className="size-5" />
+                  </span>
+                </div>
+              </div>
+
+              <div className="mt-3 grid grid-cols-3 gap-2">
+                <div className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.05]">
+                  <img
+                    src={DASHBOARD_HERO_DETAIL_ONE}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    className="h-20 w-full object-cover"
+                  />
+                </div>
+                <div className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.05]">
+                  <img
+                    src={DASHBOARD_HERO_DETAIL_TWO}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    className="h-20 w-full object-cover"
+                  />
+                </div>
+                <div className="flex flex-col justify-center rounded-2xl border border-white/10 bg-gradient-to-br from-emerald-500/20 to-lime-400/10 p-3">
+                  <p className="text-[10px] font-bold uppercase tracking-wide text-lime-200/80">
+                    Status
+                  </p>
+                  <p className="mt-1 text-sm font-extrabold text-white">All good</p>
+                  <p className="mt-0.5 text-[10px] text-white/55">Systems synced</p>
+                </div>
+              </div>
             </div>
-          )}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Compact, image-accented welcome banner for role overview pages.
+ * Uses a subtle fresh-green surface so it complements rather than dominates
+ * the dashboard content.
+ */
+export function WelcomeBanner({
+  eyebrow,
+  title,
+  description,
+  actions,
+  meta,
+  showRealTimeBadge = false,
+  image = DEFAULT_DASHBOARD_HERO_IMAGE,
+}: {
+  eyebrow: string;
+  title: string;
+  description?: string;
+  actions?: ReactNode;
+  meta?: ReactNode;
+  showRealTimeBadge?: boolean;
+  image?: string;
+}) {
+  return (
+    <section className="relative overflow-hidden rounded-[2rem] border border-[#15803D]/[0.12] bg-[linear-gradient(115deg,#ECFDF3_0%,#F7FDF3_52%,#FFFDF3_100%)] p-6 shadow-[0_20px_50px_-32px_rgba(6,78,59,0.4)] sm:p-7 lg:p-8">
+      <div aria-hidden className="pointer-events-none absolute inset-0">
+        <div className="absolute -right-10 -top-16 size-56 rounded-full bg-[#F59E0B]/12 blur-3xl" />
+        <div className="absolute -bottom-16 left-1/4 size-48 rounded-full bg-[#15803D]/[0.09] blur-3xl" />
+        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#15803D]/30 to-transparent" />
+      </div>
+      <div className="relative grid gap-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#15803D]/10 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#15803D] ring-1 ring-[#15803D]/10">
+              <span className="size-1.5 rounded-full bg-[#15803D]" />
+              {eyebrow}
+            </span>
+            {showRealTimeBadge ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#064E3B] shadow-sm ring-1 ring-[#15803D]/10">
+                <span className="relative flex size-2">
+                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-60" />
+                  <span className="relative inline-flex size-2 rounded-full bg-[#15803D]" />
+                </span>
+                Real-time Data
+              </span>
+            ) : null}
+          </div>
+          <h2 className="mt-4 text-2xl font-extrabold tracking-tight text-[#064E3B] sm:text-3xl lg:text-[2.1rem]">
+            {title}
+          </h2>
+          {description ? (
+            <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#64748B]">
+              {description}
+            </p>
+          ) : null}
+          {meta ? <div className="mt-3 flex flex-wrap items-center gap-2">{meta}</div> : null}
+          {actions ? (
+            <div className="mt-5 flex flex-wrap items-center gap-2.5">{actions}</div>
+          ) : null}
+        </div>
+
+        <div className="relative mx-auto w-full max-w-[340px] lg:mx-0 lg:w-[290px] xl:w-[320px]">
+          <div className="pointer-events-none absolute -inset-2 rounded-[2rem] bg-gradient-to-tr from-[#15803D]/15 via-[#F59E0B]/10 to-transparent blur-lg" />
+          <div className="relative overflow-hidden rounded-[1.6rem] border-4 border-white/95 bg-white shadow-[0_18px_40px_-20px_rgba(6,78,59,0.45)]">
+            <img
+              src={image}
+              alt="Fresh groceries and vegetables from GreenBasket"
+              loading="eager"
+              decoding="async"
+              className="h-44 w-full object-cover sm:h-48 lg:h-52"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#064E3B]/45 via-transparent to-transparent" />
+            <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-wide text-[#064E3B] shadow-sm backdrop-blur">
+                <Leaf className="size-3 text-[#15803D]" />
+                Fresh daily picks
+              </span>
+              <span className="grid size-8 place-items-center rounded-full bg-[#15803D]/90 text-white shadow-sm">
+                <Sparkles className="size-3.5" />
+              </span>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -953,8 +1180,12 @@ export function DashboardTabs<T extends string>({
     <div
       role="tablist"
       aria-label="Dashboard sections"
-      className="no-scrollbar flex gap-1.5 overflow-x-auto rounded-2xl border border-border/70 bg-card p-1.5 shadow-sm"
+      className="no-scrollbar relative flex gap-2 overflow-x-auto rounded-[1.35rem] border border-border/70 bg-card/85 p-2 shadow-sm shadow-emerald-950/5 backdrop-blur-xl"
     >
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/30 to-transparent"
+      />
       {tabs.map((tab) => {
         const Icon = tab.icon;
         const isActive = active === tab.id;
@@ -966,31 +1197,38 @@ export function DashboardTabs<T extends string>({
             aria-selected={isActive}
             onClick={() => onChange(tab.id)}
             className={cn(
-              "relative inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-bold transition-colors sm:px-4 sm:text-sm",
+              "group relative inline-flex shrink-0 items-center gap-2.5 rounded-2xl px-3.5 py-3 text-xs font-bold transition-all duration-200 sm:px-4 sm:text-sm",
               isActive
                 ? "text-white"
-                : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+                : "text-muted-foreground hover:bg-secondary/80 hover:text-foreground",
             )}
           >
             {isActive && (
-              <span className="absolute inset-0 rounded-xl bg-brand-deep shadow-md shadow-emerald-950/15" />
+              <span className="absolute inset-0 rounded-2xl bg-gradient-to-r from-[#0b3b2a] via-brand-deep to-emerald-800 shadow-lg shadow-emerald-950/20 ring-1 ring-white/10" />
             )}
-            <span className="relative flex items-center gap-2">
-              <Icon className="size-4" />
-              {tab.label}
-              {tab.badge !== undefined && tab.badge > 0 && (
-                <span
-                  className={cn(
-                    "rounded-full px-1.5 py-0.5 text-[10px] font-extrabold leading-none",
-                    isActive
-                      ? "bg-white/20 text-white"
-                      : "bg-secondary text-foreground/70",
-                  )}
-                >
-                  {tab.badge}
-                </span>
+            <span
+              className={cn(
+                "relative grid size-8 place-items-center rounded-xl transition-colors",
+                isActive
+                  ? "bg-white/[0.12] text-lime-200"
+                  : "bg-secondary text-muted-foreground group-hover:text-primary",
               )}
+            >
+              <Icon className="size-4" />
             </span>
+            <span className="relative">{tab.label}</span>
+            {tab.badge !== undefined && tab.badge > 0 && (
+              <span
+                className={cn(
+                  "relative rounded-full px-2 py-0.5 text-[10px] font-extrabold leading-none",
+                  isActive
+                    ? "bg-lime-300/20 text-lime-100 ring-1 ring-lime-300/25"
+                    : "bg-primary/10 text-primary",
+                )}
+              >
+                {tab.badge}
+              </span>
+            )}
           </button>
         );
       })}
@@ -1087,3 +1325,4 @@ export function Modal({
     </AnimatePresence>
   );
 }
+

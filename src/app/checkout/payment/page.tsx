@@ -128,12 +128,12 @@ export default function CheckoutPaymentPage() {
           enabled: Boolean(methods?.bkash),
           title: "bKash",
           description:
-            "Pay securely with bKash on bKash's official checkout page.",
+            "Pay with your bKash wallet on bKash's official hosted checkout page (charged in BDT).",
           badge:
             methods === null
               ? "Checking availability…"
               : methods.bkash
-                ? "Mobile wallet"
+                ? "Mobile wallet · BDT"
                 : "Unavailable",
           icon: Smartphone,
         },
@@ -207,6 +207,12 @@ export default function CheckoutPaymentPage() {
     );
   }
 
+  const bkashRate =
+    methods?.bkashUsdToBdtRate && methods.bkashUsdToBdtRate > 0
+      ? methods.bkashUsdToBdtRate
+      : 122;
+  const bkashAmountBdt = totals.total * bkashRate;
+
   const buttonLabel = submitting
     ? activeMethod === "cod"
       ? "Placing your order…"
@@ -216,7 +222,7 @@ export default function CheckoutPaymentPage() {
     : activeMethod === "cod"
       ? `Place Order (Cash on Delivery) · $${totals.total.toFixed(2)}`
       : activeMethod === "bkash"
-        ? `Pay $${totals.total.toFixed(2)} with bKash`
+        ? `Pay ৳${bkashAmountBdt.toFixed(2)} with bKash`
         : `Pay $${totals.total.toFixed(2)} with Stripe`;
 
   return (
@@ -435,9 +441,20 @@ export default function CheckoutPaymentPage() {
                     <span className="font-semibold text-muted-foreground">
                       Amount {activeMethod === "cod" ? "to pay on delivery" : "to pay now"}
                     </span>
-                    <span className="text-base font-extrabold text-brand-deep">
-                      ${totals.total.toFixed(2)}
-                    </span>
+                    {activeMethod === "bkash" ? (
+                      <span className="flex flex-col items-end">
+                        <span className="text-base font-extrabold text-brand-deep">
+                          ৳{bkashAmountBdt.toFixed(2)}
+                        </span>
+                        <span className="text-[10px] font-semibold text-muted-foreground">
+                          BDT · order total ${totals.total.toFixed(2)} USD
+                        </span>
+                      </span>
+                    ) : (
+                      <span className="text-base font-extrabold text-brand-deep">
+                        ${totals.total.toFixed(2)}
+                      </span>
+                    )}
                   </div>
 
                   {formError && (
@@ -476,9 +493,14 @@ export default function CheckoutPaymentPage() {
                   {activeMethod === "bkash" && (
                     <p className="mt-3 flex items-start gap-2 rounded-xl border border-emerald-200/70 bg-emerald-50/70 px-3.5 py-2.5 text-[11px] font-semibold leading-relaxed text-emerald-900 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-emerald-100">
                       <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" />
-                      You will be redirected to bKash&apos;s official payment
-                      page to complete your payment securely. GreenBasket never
-                      sees or stores your bKash PIN.
+                      <span>
+                        You will be redirected to bKash&apos;s official payment
+                        page to complete your payment securely. GreenBasket never
+                        sees or stores your bKash PIN. bKash charges in BDT, so{" "}
+                        <strong>৳{bkashAmountBdt.toFixed(2)}</strong> will be
+                        charged for your ${totals.total.toFixed(2)} USD order
+                        (rate 1 USD = ৳{bkashRate.toFixed(2)}).
+                      </span>
                     </p>
                   )}
 

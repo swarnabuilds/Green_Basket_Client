@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ArrowLeft,
   ArrowUpRight,
   BadgeCheck,
   Building2,
   CalendarDays,
+  ArrowRight,
   ChartColumn,
   Check,
   CircleCheckBig,
@@ -41,10 +43,14 @@ import { AdminCouponsPanel } from "@/components/admin/admin-coupons-panel";
 import { PasswordChangeCard } from "@/components/dashboard/password-change-card";
 import { TrendAreaChart } from "@/components/dashboard/analytics-charts";
 import { useToast } from "@/components/toast-provider";
+import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import {
   EmptyState,
   ErrorState,
   Skeleton,
+  StatCard,
+  WelcomeBanner,
+  type DashboardTab,
 } from "@/components/dashboard/shared";
 import {
   ApiError,
@@ -77,7 +83,6 @@ const TABS: { id: TabId; label: string; icon: LucideIcon }[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "managers", label: "Store Managers", icon: UserCog },
   { id: "transactions", label: "Transactions", icon: ReceiptText },
-  { id: "coupons", label: "Coupons", icon: Ticket },
   { id: "profile", label: "Profile", icon: UserRound },
 ];
 
@@ -410,84 +415,6 @@ function TableSkeleton() {
   );
 }
 
-function StatCard({
-  label,
-  value,
-  hint,
-  icon: Icon,
-  tint,
-  featured = false,
-  index,
-}: {
-  label: string;
-  value: string;
-  hint: string;
-  icon: LucideIcon;
-  tint: string;
-  featured?: boolean;
-  index: number;
-}) {
-  return (
-    <div
-      className={cn(
-        "animate-fade-up group relative overflow-hidden rounded-3xl border p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl",
-        featured
-          ? "border-emerald-900/40 bg-gradient-to-br from-slate-950 via-emerald-950 to-green-900 text-white shadow-emerald-950/15 hover:shadow-emerald-950/25"
-          : "border-border/70 bg-card hover:border-primary/25 hover:shadow-emerald-950/10",
-      )}
-      style={{ animationDelay: `${index * 45}ms` }}
-    >
-      <div
-        aria-hidden
-        className={cn(
-          "pointer-events-none absolute -right-10 -top-10 size-32 rounded-full blur-2xl transition-opacity duration-300 group-hover:opacity-100",
-          featured ? "bg-lime-400/25 opacity-70" : "bg-primary/10 opacity-0",
-        )}
-      />
-      <div className="relative flex items-start justify-between gap-3">
-        <span
-          className={cn(
-            "grid size-11 place-items-center rounded-2xl bg-gradient-to-br text-white shadow-lg",
-            tint,
-          )}
-        >
-          <Icon className="size-5" />
-        </span>
-        <ArrowUpRight
-          className={cn(
-            "size-4 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5",
-            featured ? "text-brand-lime/80" : "text-muted-foreground/50",
-          )}
-        />
-      </div>
-      <p
-        className={cn(
-          "relative mt-4 text-2xl font-extrabold tracking-tight sm:text-[1.7rem]",
-          featured ? "text-white" : "text-brand-deep",
-        )}
-      >
-        {value}
-      </p>
-      <p
-        className={cn(
-          "relative mt-1 text-sm font-bold",
-          featured ? "text-white/90" : "text-foreground/80",
-        )}
-      >
-        {label}
-      </p>
-      <p
-        className={cn(
-          "relative mt-1 text-[11px] font-medium",
-          featured ? "text-white/55" : "text-muted-foreground",
-        )}
-      >
-        {hint}
-      </p>
-    </div>
-  );
-}
-
 function ProfileSkeleton() {
   return (
     <div
@@ -531,6 +458,7 @@ export function AdminDashboard({
 
   // Overview
   const [overview, setOverview] = useState<AdminOverviewData | null>(null);
+  const [revenueDays, setRevenueDays] = useState<3 | 7>(7);
   const [overviewLoading, setOverviewLoading] = useState(true);
   const [overviewError, setOverviewError] = useState<string | null>(null);
 
@@ -668,6 +596,14 @@ export function AdminDashboard({
       })
       .finally(() => {
         if (!cancelled) setOverviewLoading(false);
+      });
+
+    getAdminManagers()
+      .then((data) => {
+        if (!cancelled) setManagersData(data);
+      })
+      .catch(() => {
+        // Store managers summary stays hidden if this secondary request fails.
       });
 
     return () => {
@@ -897,9 +833,6 @@ export function AdminDashboard({
   }, [managersData, managerQuery]);
 
   const overviewStats = overview?.stats;
-  const weekRevenue = overview
-    ? overview.revenueTrend.reduce((sum, day) => sum + day.revenue, 0)
-    : 0;
   const totalOrderCount = overview
     ? ORDER_STATUSES.reduce(
         (sum, status) => sum + overview.ordersByStatus[status],
@@ -920,8 +853,7 @@ export function AdminDashboard({
     value: string;
     hint: string;
     icon: LucideIcon;
-    tint: string;
-    featured?: boolean;
+    theme: "blue" | "orange" | "mint" | "rose";
   }[] = overviewStats
     ? [
         {
@@ -929,230 +861,119 @@ export function AdminDashboard({
           value: formatNumber(overviewStats.totalCustomers),
           hint: "Registered shoppers",
           icon: Users,
-          tint: "from-sky-500 to-blue-600",
+          theme: "blue",
         },
         {
           label: "Total Store Managers",
           value: formatNumber(overviewStats.totalStoreManagers),
           hint: "Seller accounts on the platform",
           icon: UserCog,
-          tint: "from-violet-500 to-purple-600",
+          theme: "orange",
         },
         {
           label: "Total Stores",
           value: formatNumber(overviewStats.totalStores),
           hint: "Storefronts created",
           icon: Building2,
-          tint: "from-teal-500 to-emerald-600",
+          theme: "mint",
         },
         {
           label: "Total Products",
           value: formatNumber(overviewStats.totalProducts),
           hint: "Items in the catalogue",
           icon: Package,
-          tint: "from-amber-500 to-orange-600",
+          theme: "rose",
         },
         {
           label: "Total Orders",
           value: formatNumber(overviewStats.totalOrders),
           hint: "Orders placed all-time",
           icon: ShoppingBag,
-          tint: "from-emerald-500 to-green-600",
+          theme: "blue",
         },
         {
           label: "Pending Orders",
           value: formatNumber(overviewStats.pendingOrders),
           hint: "Waiting for fulfilment",
           icon: Clock,
-          tint: "from-yellow-500 to-amber-600",
+          theme: "orange",
         },
         {
           label: "Delivered Orders",
           value: formatNumber(overviewStats.deliveredOrders),
           hint: "Successfully completed",
           icon: CircleCheckBig,
-          tint: "from-lime-500 to-emerald-600",
+          theme: "mint",
         },
         {
           label: "Total Revenue",
           value: formatPrice(overviewStats.totalRevenue),
           hint: "From successful payments",
           icon: CircleDollarSign,
-          tint: "from-lime-400 to-emerald-500",
-          featured: true,
+          theme: "rose",
         },
       ]
     : [];
 
+  const tabsWithBadges: DashboardTab<TabId>[] = TABS.map((item) => ({
+    ...item,
+    badge:
+      item.id === "managers"
+        ? (managersData?.summary.total ?? overviewStats?.totalStoreManagers)
+        : item.id === "transactions"
+          ? txData?.summary.total
+          : undefined,
+  }));
+
+  const welcomeSection = (
+    <WelcomeBanner
+      eyebrow="ADMIN DASHBOARD"
+      showRealTimeBadge
+      title={`Welcome back, ${firstName}!`}
+      description="Manage GreenBasket users, stores, products, orders, and transactions from one place."
+      image="https://images.unsplash.com/photo-1488459716781-31db52582fe9?auto=format&fit=crop&w=900&q=85"
+      actions={
+        <>
+          <button
+            type="button"
+            onClick={handleRefresh}
+            className="inline-flex h-11 items-center gap-2 rounded-full border border-[#15803D]/20 bg-white px-5 text-xs font-bold text-[#064E3B] shadow-sm transition-all hover:-translate-y-0.5 hover:bg-[#F7FAF5]"
+          >
+            <RefreshCw className={cn("size-4 text-[#15803D]", isRefreshing && "animate-spin")} />
+            Refresh
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("coupons")}
+            className="group inline-flex h-11 items-center gap-2 rounded-full bg-[#15803D] px-5 text-xs font-extrabold text-white shadow-lg shadow-emerald-900/15 transition-all hover:-translate-y-0.5 hover:bg-[#166534]"
+          >
+            <Ticket className="size-4" />
+            Manage Coupons
+            <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+          </button>
+        </>
+      }
+    />
+  );
+
   return (
-    <div className="relative overflow-hidden">
-      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-        <div className="bg-grid-soft absolute inset-0 opacity-50" />
-        <div className="absolute -left-24 top-24 size-96 rounded-full bg-lime-300/20 blur-3xl" />
-        <div className="absolute -right-24 top-1/2 size-96 rounded-full bg-emerald-300/20 blur-3xl" />
-      </div>
-
-      <div className="w-full px-4 py-8 sm:px-6 sm:py-10 lg:px-10 2xl:px-14">
-        {/* Hero */}
-        <section className="animate-fade-up relative overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-slate-950 via-emerald-950 to-green-900 p-6 text-white shadow-2xl shadow-emerald-950/25 sm:p-8 lg:p-10">
-          <div
-            aria-hidden
-            className="pointer-events-none absolute -right-16 -top-24 size-96 rounded-full bg-lime-400/25 blur-3xl"
-          />
-          <div
-            aria-hidden
-            className="pointer-events-none absolute -bottom-28 left-1/4 size-96 rounded-full bg-emerald-500/25 blur-3xl"
-          />
-          <div
-            aria-hidden
-            className="bg-dot-pattern pointer-events-none absolute inset-0 opacity-30"
-          />
-
-          <div className="relative flex flex-wrap items-center justify-between gap-3">
-            <span className="inline-flex items-center gap-2 rounded-full border border-brand-lime/25 bg-brand-lime/10 px-3.5 py-1.5 text-xs font-bold text-brand-lime backdrop-blur">
-              <ShieldCheck className="size-3.5" />
-              Admin control center
-            </span>
-
-            <div className="flex items-center gap-2">
-              <span className="hidden items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[11px] font-semibold text-white/75 backdrop-blur sm:inline-flex">
-                <span className="relative flex size-2">
-                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-lime-400 opacity-60" />
-                  <span className="relative inline-flex size-2 rounded-full bg-lime-400" />
-                </span>
-                Live backend data
-              </span>
-              <button
-                type="button"
-                onClick={handleRefresh}
-                className="inline-flex h-9 items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 text-[11px] font-bold text-white backdrop-blur transition-all hover:-translate-y-0.5 hover:bg-white/20 active:scale-[0.96]"
-              >
-                <RefreshCw
-                  className={cn("size-3.5", isRefreshing && "animate-spin")}
-                />
-                Refresh
-              </button>
-            </div>
-          </div>
-
-          <div className="relative mt-7 flex flex-col gap-8 xl:flex-row xl:items-end xl:justify-between">
-            <div className="max-w-2xl">
-              <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-[2.75rem] lg:leading-[1.08]">
-                Welcome back,{" "}
-                <span className="bg-gradient-to-r from-lime-300 via-emerald-200 to-teal-200 bg-clip-text text-transparent">
-                  {firstName}
-                </span>
-                .
-              </h1>
-              <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/70 sm:text-base">
-                Everything happening across GreenBasket — customers, store
-                managers, orders and payments — in one live control room.
-              </p>
-
-              <div className="mt-6 flex flex-wrap items-center gap-2.5">
-                <span className="inline-flex max-w-full items-center gap-2 rounded-full bg-white/10 px-3.5 py-2 text-xs font-semibold text-white/85 backdrop-blur">
-                  <span className="grid size-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-emerald-400 to-lime-300 text-[10px] font-extrabold text-emerald-950">
-                    {getInitials(displayUser.name)}
-                  </span>
-                  <span className="truncate">{displayUser.email}</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-lime/15 px-3.5 py-2 text-xs font-bold text-brand-lime backdrop-blur">
-                  <BadgeCheck className="size-3.5" />
-                  Administrator
-                </span>
-              </div>
-            </div>
-
-            <div className="grid w-full grid-cols-3 gap-2.5 rounded-3xl border border-white/10 bg-white/[0.06] p-3 backdrop-blur-xl xl:w-[27rem]">
-              {[
-                {
-                  label: "Revenue",
-                  value: overviewStats
-                    ? formatPrice(overviewStats.totalRevenue)
-                    : "—",
-                  icon: Wallet,
-                },
-                {
-                  label: "Pending orders",
-                  value: overviewStats
-                    ? formatNumber(overviewStats.pendingOrders)
-                    : "—",
-                  icon: Clock,
-                },
-                {
-                  label: "Delivered",
-                  value: overviewStats
-                    ? formatNumber(overviewStats.deliveredOrders)
-                    : "—",
-                  icon: CircleCheckBig,
-                },
-              ].map((tile) => (
-                <div
-                  key={tile.label}
-                  className="rounded-2xl bg-white/[0.07] p-3 ring-1 ring-inset ring-white/10"
-                >
-                  <tile.icon className="size-4 text-brand-lime" />
-                  <p className="mt-2 truncate text-sm font-extrabold sm:text-lg">
-                    {tile.value}
-                  </p>
-                  <p className="mt-0.5 truncate text-[10px] font-semibold uppercase tracking-wide text-white/55">
-                    {tile.label}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* Tabs */}
-        <div className="mt-6 flex gap-1.5 overflow-x-auto rounded-2xl border border-border/70 bg-card/85 p-1.5 shadow-sm backdrop-blur">
-          {TABS.map((item) => {
-            const active = tab === item.id;
-            const count =
-              item.id === "managers"
-                ? managersData?.summary.total ?? overviewStats?.totalStoreManagers
-                : item.id === "transactions"
-                  ? txData?.summary.total
-                  : undefined;
-
-            return (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => handleTabChange(item.id)}
-                className={cn(
-                  "relative inline-flex h-11 shrink-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 text-sm font-bold transition-colors",
-                  active
-                    ? "text-white"
-                    : "text-muted-foreground hover:bg-secondary hover:text-brand-deep",
-                )}
-              >
-                {active && (
-                  <span className="absolute inset-0 rounded-xl bg-gradient-to-r from-brand-deep to-emerald-800 shadow-lg shadow-emerald-950/20" />
-                )}
-                <item.icon className="relative z-10 size-4" />
-                <span className="relative z-10">{item.label}</span>
-                {typeof count === "number" && (
-                  <span
-                    className={cn(
-                      "relative z-10 rounded-full px-2 py-0.5 text-[10px] font-extrabold",
-                      active
-                        ? "bg-white/15 text-lime-200"
-                        : "bg-secondary text-muted-foreground",
-                    )}
-                  >
-                    {count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Tab content */}
-        <div className="mt-6">
+    <div className="relative">
+      <DashboardShell
+        roleLabel="Admin"
+        userName={displayUser.name ?? "Admin"}
+        userEmail={displayUser.email ?? ""}
+        userImage={displayUser.image}
+        tabs={tabsWithBadges}
+        active={tab}
+        onChange={handleTabChange}
+        title={
+          tab === "coupons"
+            ? "Coupons"
+            : (TABS.find((item) => item.id === tab)?.label ?? "Overview")
+        }
+        welcome={welcomeSection}
+      >
+        <div className="mt-0">
             {tab === "overview" && (
               <div
                 key="overview"
@@ -1187,27 +1008,52 @@ export function AdminDashboard({
                               Revenue pulse
                             </span>
                             <h2 className="mt-1.5 text-lg font-extrabold text-brand-deep">
-                              Successful payments · last 7 days
+                              Platform Revenue Chart
                             </h2>
                             <p className="mt-1 text-xs text-muted-foreground">
                               Daily revenue from paid transactions.
                             </p>
                           </div>
-                          <div className="rounded-2xl bg-secondary/70 px-4 py-2.5 text-right">
-                            <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
-                              7-day total
-                            </p>
-                            <p className="text-lg font-extrabold text-brand-deep">
-                              {formatPrice(weekRevenue)}
-                            </p>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <div className="flex items-center gap-1 rounded-full bg-[#F7FAF5] p-1 ring-1 ring-[#1F2937]/[0.06]">
+                              {([3, 7] as const).map((days) => (
+                                <button
+                                  key={days}
+                                  type="button"
+                                  onClick={() => setRevenueDays(days)}
+                                  className={cn(
+                                    "rounded-full px-3 py-1 text-[11px] font-bold transition-colors",
+                                    revenueDays === days
+                                      ? "bg-[#15803D] text-white"
+                                      : "text-[#64748B] hover:text-[#064E3B]",
+                                  )}
+                                >
+                                  {days}d
+                                </button>
+                              ))}
+                            </div>
+                            <div className="rounded-2xl bg-secondary/70 px-4 py-2.5 text-right">
+                              <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+                                {revenueDays}-day total
+                              </p>
+                              <p className="text-lg font-extrabold text-brand-deep">
+                                {formatPrice(
+                                  overview.revenueTrend
+                                    .slice(-revenueDays)
+                                    .reduce((sum, day) => sum + day.revenue, 0),
+                                )}
+                              </p>
+                            </div>
                           </div>
                         </div>
 
                         <TrendAreaChart
-                          data={overview.revenueTrend.map((day) => ({
-                            label: day.label,
-                            value: day.revenue,
-                          }))}
+                          data={overview.revenueTrend
+                            .slice(-revenueDays)
+                            .map((day) => ({
+                              label: day.label,
+                              value: day.revenue,
+                            }))}
                         />
                       </div>
 
@@ -1221,7 +1067,7 @@ export function AdminDashboard({
                                 Order pipeline
                               </span>
                               <h2 className="mt-1.5 text-lg font-extrabold text-brand-deep">
-                                Orders by status
+                                Orders Overview Chart
                               </h2>
                             </div>
                             <span className="rounded-full bg-secondary px-2.5 py-1 text-[11px] font-bold text-muted-foreground">
@@ -1412,6 +1258,107 @@ export function AdminDashboard({
                           })}
                         </ul>
                       )}
+                    </div>
+
+                    <div className="grid gap-5 lg:grid-cols-2">
+                      {/* Store Managers Summary */}
+                      <div className="rounded-3xl border border-[#1F2937]/[0.07] bg-white p-5 shadow-[0_12px_36px_-28px_rgba(6,78,59,0.35)] sm:p-6">
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-[#15803D]">
+                              <UserCog className="size-3.5" />
+                              Store Managers Summary
+                            </span>
+                            <h2 className="mt-1.5 text-lg font-extrabold text-[#064E3B]">
+                              Account health
+                            </h2>
+                          </div>
+                          <span className="rounded-full bg-[#F0FDF4] px-3 py-1 text-[10px] font-extrabold text-[#15803D]">
+                            {formatNumber(managersData?.summary.total ?? overviewStats?.totalStoreManagers ?? 0)} total
+                          </span>
+                        </div>
+                        <div className="mt-4 grid grid-cols-2 gap-3">
+                          <div className="rounded-2xl bg-[#F0FDF4] p-4">
+                            <p className="text-[10px] font-bold uppercase tracking-wide text-[#15803D]">Active</p>
+                            <p className="mt-1 text-xl font-extrabold text-[#064E3B]">
+                              {formatNumber(managersData?.summary.active ?? 0)}
+                            </p>
+                          </div>
+                          <div className="rounded-2xl bg-[#FEF2F2] p-4">
+                            <p className="text-[10px] font-bold uppercase tracking-wide text-[#EF4444]">Inactive</p>
+                            <p className="mt-1 text-xl font-extrabold text-[#064E3B]">
+                              {formatNumber(managersData?.summary.inactive ?? 0)}
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setTab("managers")}
+                          className="mt-4 inline-flex items-center gap-1.5 text-xs font-bold text-[#15803D] hover:underline"
+                        >
+                          Manage store managers
+                          <ArrowUpRight className="size-3.5" />
+                        </button>
+                      </div>
+
+                      {/* Top Stores Overview */}
+                      <div className="rounded-3xl border border-[#1F2937]/[0.07] bg-white p-5 shadow-[0_12px_36px_-28px_rgba(6,78,59,0.35)] sm:p-6">
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-[#15803D]">
+                              <Store className="size-3.5" />
+                              Top Stores Overview
+                            </span>
+                            <h2 className="mt-1.5 text-lg font-extrabold text-[#064E3B]">
+                              Stores on GreenBasket
+                            </h2>
+                          </div>
+                          <span className="rounded-full bg-[#F0FDF4] px-3 py-1 text-[10px] font-extrabold text-[#15803D]">
+                            {formatNumber(overviewStats?.totalStores ?? 0)} stores
+                          </span>
+                        </div>
+                        {(() => {
+                          const stores = new Map<string, { active: boolean }>();
+                          for (const manager of managersData?.managers ?? []) {
+                            if (manager.store?.name) {
+                              stores.set(manager.store.name, {
+                                active: manager.store.active && manager.active,
+                              });
+                            }
+                          }
+                          const list = Array.from(stores.entries()).slice(0, 5);
+                          if (list.length === 0) {
+                            return (
+                              <p className="mt-5 text-xs text-[#64748B]">
+                                Store assignments will appear here once managers are registered.
+                              </p>
+                            );
+                          }
+                          return (
+                            <ul className="mt-4 space-y-2.5">
+                              {list.map(([name, info]) => (
+                                <li
+                                  key={name}
+                                  className="flex items-center justify-between gap-3 rounded-2xl bg-[#F7FAF5] px-4 py-3"
+                                >
+                                  <span className="flex min-w-0 items-center gap-2 text-xs font-bold text-[#1F2937]">
+                                    <Store className="size-3.5 shrink-0 text-[#15803D]" />
+                                    <span className="truncate">{name}</span>
+                                  </span>
+                                  <span className={cn(
+                                    "shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold",
+                                    info.active
+                                      ? "bg-[#15803D]/10 text-[#15803D]"
+                                      : "bg-[#EF4444]/10 text-[#EF4444]",
+                                  )}>
+                                    {info.active ? "Active" : "Inactive"}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          );
+                        })()}
+                      </div>
                     </div>
 
                     <div className="grid gap-5 lg:grid-cols-2">
@@ -2028,7 +1975,15 @@ export function AdminDashboard({
             )}
 
             {tab === "coupons" && (
-              <div key="coupons" className="animate-fade-up">
+              <div key="coupons" className="animate-fade-up space-y-4">
+                <button
+                  type="button"
+                  onClick={() => setTab("overview")}
+                  className="inline-flex h-9 items-center gap-2 rounded-full border border-border bg-white px-4 text-xs font-bold text-[#064E3B] transition-colors hover:bg-[#F0FDF4]"
+                >
+                  <ArrowLeft className="size-3.5 text-[#15803D]" />
+                  Back to Overview
+                </button>
                 <AdminCouponsPanel />
               </div>
             )}
@@ -2313,7 +2268,7 @@ export function AdminDashboard({
               </div>
             )}
         </div>
-      </div>
+      </DashboardShell>
     </div>
   );
 }
